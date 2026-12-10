@@ -85,7 +85,7 @@
       S.log("dict", lineId, Math.round(score * 100));
     },
 
-    // ---- Sổ lỗi sai: ôn lại câu hỏi làm sai / câu chép < 70% theo lịch giãn cách 1-3-7-21-60 ngày ----
+    // ---- Sổ lỗi sai: ôn lại câu hỏi làm sai / câu chép < 70% theo lịch giãn cách hôm sau → 3 → 7 → 21 → 60 ngày ----
     RELISTEN_STEPS: [1, 3, 7, 21, 60],
     addMistake(kind, ref) {
       const now = Date.now(), m = data.relisten[ref];

@@ -87,7 +87,7 @@
       const typing = mode !== "en-vi";
       el.innerHTML = html`
         <div class="review-top"><span>Còn <b>${remain}</b> thẻ · đã ôn ${done.n}</span>
-          <span class="muted small">${card.unitLabel ? card.unitLabel : `${b.title} · Unit ${card.unit}: ${u.title}`} · ${LABEL[mode]} · ${{ new: "thẻ mới", learning: "đang học", relearning: "học lại", review: "ôn tập" }[c.state] || ""}</span></div>
+          <span class="muted small">${card.unitLabel ? card.unitLabel : `${b.title} · ${Content.unitWord(b.id)} ${card.unit}: ${u.title}`} · ${LABEL[mode]} · ${{ new: "thẻ mới", learning: "đang học", relearning: "học lại", review: "ôn tập" }[c.state] || ""}</span></div>
         <div class="card flash ${revealed ? "revealed" : ""}">
           <div class="front">${raw(front)}
             <div class="row-btns"><button class="btn ghost" id="r-say">🔈 Nghe từ</button>${raw(card.ex ? `<button class="btn ghost" id="r-ex">▶ Nghe câu ví dụ</button>` : "")}</div>

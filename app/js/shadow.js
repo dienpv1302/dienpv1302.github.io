@@ -4,7 +4,17 @@
 (function () {
   const { html, raw, esc, $, $$ } = U;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Safari (Mac, iPhone, iPad — mọi trình duyệt trên iOS đều là WebKit):
+  //  - chỉ cho bật nhận dạng NGAY trong lúc người dùng bấm (không được sau khi phát xong câu mẫu);
+  //  - thường không cho vừa giữ micro để ghi âm vừa nhận dạng (nhất là iOS).
+  const UA = navigator.userAgent;
+  const IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const SAFARI = IOS || (/Safari\//.test(UA) && !/Chrome|Chromium|CriOS|Edg|OPR|Android|FxiOS/.test(UA));
+  const EXCL_KEY = "tfl.shadowSafariExclusive";
+  // true = Safari chỉ nhận dạng, không ghi âm A/B (mặc định trên iOS; tự bật trên Mac nếu ghi âm làm hỏng nhận dạng)
+  let exclusive = SAFARI && (IOS ? localStorage.getItem(EXCL_KEY) !== "0" : localStorage.getItem(EXCL_KEY) === "1");
   let micStream = null;      // dùng lại giữa các lần ghi để không phải xin quyền liên tục
+  const releaseMic = () => { if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } };
   let localMode = null;      // null = chưa kiểm tra, true = nhận dạng trên máy, false = online
   const recordings = {};     // lineId -> blob URL (chỉ giữ trong phiên, không lưu)
   const myAudio = new Audio();
@@ -88,7 +98,14 @@
     });
   }
 
-  const ERR = {
+  const ERR = SAFARI ? {
+    "not-allowed": "Safari chưa cho dùng micro hoặc nhận dạng giọng nói. Mac: Safari › Cài đặt cho trang web này › Micrô → Cho phép, và Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Nhận dạng lời nói → bật Safari. iPhone/iPad: Cài đặt › Safari › Micrô → Cho phép. Rồi tải lại trang.",
+    "service-not-allowed": "Safari cần bật Đọc chính tả của Apple. Mac: Cài đặt hệ thống › Bàn phím › Đọc chính tả → Bật. iPhone/iPad: Cài đặt › Cài đặt chung › Bàn phím › Bật Đọc chính tả (và Siri). Rồi tải lại trang.",
+    "network": "Safari không kết nối được dịch vụ nhận dạng của Apple (cần internet).",
+    "no-speech": "Safari không nhận được giọng nói. Bấm 🎙 rồi nói ngay; kiểm tra micro đang chọn đúng (Mac: Cài đặt hệ thống › Âm thanh › Đầu vào).",
+    "audio-capture": "Safari không lấy được micro — có thể ứng dụng/tab khác đang dùng micro. Đóng chúng rồi thử lại.",
+    "unsupported": "Bản Safari này không hỗ trợ nhận dạng giọng nói (cần Safari 14.1 / iOS 14.5 trở lên).",
+  } : {
     "not-allowed": "Trình duyệt chưa cho dùng micro. Bấm biểu tượng 🔒/🎙 trên thanh địa chỉ → Cho phép micro, rồi thử lại.",
     "service-not-allowed": "Trình duyệt chặn dịch vụ nhận dạng giọng nói. Hãy dùng Chrome hoặc Edge.",
     "network": "Không kết nối được dịch vụ nhận dạng giọng nói (cần internet). Bạn vẫn ghi âm và nghe lại được.",
@@ -125,6 +142,7 @@
           <button class="btn ghost" id="s-ab" disabled>🔁 So sánh A/B</button>
           <button class="btn ghost" id="s-mine" disabled>🔊 Giọng mình</button>
           <label class="small muted"><input type="checkbox" id="s-hide"> Ẩn chữ</label>
+          ${raw(SAFARI ? `<label class="small muted" title="Safari thường không cho vừa ghi âm vừa nhận dạng. Bật nếu máy bạn chạy được cả hai."><input type="checkbox" id="s-recab"> Ghi âm A/B</label>` : "")}
         </div>
         <div id="s-live" class="shadow-live muted"></div>
         <div id="s-result" class="dict-result"></div>
@@ -143,6 +161,7 @@
     const scoreOf = (l) => (Store.data.shadow || {})[`${book}:${n}:${l.id}`];
     const engineNote = () => {
       $("#s-engine", body).textContent = !SR ? "⚠ Trình duyệt không hỗ trợ nhận dạng — chỉ ghi âm"
+        : SAFARI ? `🍎 Nhận dạng của Apple (cần bật Đọc chính tả)${exclusive ? " · không ghi âm A/B" : ""}`
         : localMode ? "🔒 Nhận dạng trên máy (offline)" : "🌐 Nhận dạng online (Google/Microsoft)";
     };
 
@@ -175,7 +194,8 @@
       $("#s-text", body).classList.toggle("hidden-text", $("#s-hide", body).checked);
       $("#s-live", body).textContent = "";
       $("#s-result", body).innerHTML = "";
-      if (!busy) $("#s-go", body).innerHTML = `🎙 Bắt đầu <span class="muted small">Enter</span>`;
+      turn = null;
+      if (!busy) { $("#s-go", body).innerHTML = `🎙 Bắt đầu <span class="muted small">Enter</span>`; $("#s-go", body).classList.remove("on"); }
       $("#s-ab", body).disabled = $("#s-mine", body).disabled = !recordings[ln.id];
       dots();
     }
@@ -184,8 +204,51 @@
 
     function stopNow() { ctl.stop && ctl.stop(); }
 
+    // Safari: "Nghe rồi nói" chia 2 lần bấm (phát câu mẫu → bấm lần nữa để nói), vì Safari chỉ bật
+    // nhận dạng ngay trong lúc bấm. rec.start() được gọi đồng bộ, KHÔNG có await nào trước nó.
+    let turn = null;
+    async function startSafari(line) {
+      const btn = $("#s-go", body);
+      if (cur.mode === "after" && turn !== line) {
+        busy = true; btn.innerHTML = "🎧 Đang phát câu mẫu…";
+        await play(); await waitPlayerStop();
+        busy = false;
+        if (ln !== line) return;
+        turn = line;
+        btn.innerHTML = `🎙 Đến lượt bạn — bấm rồi nói <span class="muted small">Enter</span>`; btn.classList.add("on");
+        $("#s-live", body).textContent = "Bấm 🎙 (hoặc Enter) rồi nói ngay.";
+        return;
+      }
+      turn = null; busy = true;
+      const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
+      if (exclusive) releaseMic();
+      btn.innerHTML = "⏹ Đang nghe bạn nói… (bấm để dừng)"; btn.classList.add("on");
+      $("#s-live", body).textContent = "…";
+      const pListen = listen(line.text, segDur * 1000 * 1.8 + 4000, (t) => ($("#s-live", body).textContent = t || "…"), ctl);
+      const rc = { recorder: null, chunks: [] };
+      if (!exclusive && window.MediaRecorder && navigator.mediaDevices) {
+        getMic().then((stream) => {
+          if (!busy) return;
+          rc.recorder = new MediaRecorder(stream);
+          rc.recorder.ondataavailable = (e) => e.data.size && rc.chunks.push(e.data);
+          rc.recorder.start();
+        }).catch(() => {});
+      }
+      if (cur.mode === "over") play();
+      const res = await pListen;
+      if (!exclusive && !res.text && (res.error === "no-speech" || res.error === "audio-capture")) {
+        // ghi âm song song có thể đã chiếm micro → lần sau chỉ nhận dạng
+        exclusive = true; localStorage.setItem(EXCL_KEY, "1"); engineNote();
+        const cb = $("#s-recab", body); if (cb) cb.checked = false;
+        res.hint = "Đã tắt ghi âm A/B: Safari trên máy này có thể không cho vừa ghi âm vừa nhận dạng. Bấm 🎙 thử lại.";
+      }
+      await finish(line, res, rc.recorder, rc.chunks);
+      if (exclusive) releaseMic();
+    }
+
     async function start() {
       if (busy) return stopNow();
+      if (SAFARI && SR) return startSafari(ln);
       busy = true;
       const btn = $("#s-go", body);
       const line = ln;
@@ -215,6 +278,11 @@
       const pListen = listen(line.text, segDur * 1000 * 1.8 + 4000, (t) => ($("#s-live", body).textContent = t || "…"), ctl);
       if (cur.mode === "over") play();
       const res = await pListen;
+      await finish(line, res, recorder, chunks);
+    }
+
+    async function finish(line, res, recorder, chunks) {
+      const btn = $("#s-go", body);
       if (cur.mode === "over") Player.stop();
       if (recorder && recorder.state !== "inactive") {
         await new Promise((r) => { recorder.onstop = r; recorder.stop(); });
@@ -233,7 +301,8 @@
     function showResult(line, res) {
       $("#s-live", body).textContent = "";
       if (!res.text) {
-        $("#s-result", body).innerHTML = html`<div class="verdict low">${ERR[res.error] || "Lỗi nhận dạng: " + res.error}</div>`;
+        $("#s-result", body).innerHTML = html`<div class="verdict low">${res.hint || ERR[res.error] || "Lỗi nhận dạng."}</div>
+          <p class="muted small">Mã lỗi: ${res.error || "?"}${SAFARI ? " · Safari" : ""}</p>`;
         return;
       }
       const d = U.wordDiff(line.text, res.text);
@@ -268,6 +337,11 @@
     }));
     $$("#s-rate button", body).forEach((b) => (b.onclick = () => { cur.rate = +b.dataset.rate; go(cur.i); }));
     $("#s-hide", body).onchange = (e) => $("#s-text", body).classList.toggle("hidden-text", e.target.checked);
+    const recab = $("#s-recab", body);
+    if (recab) {
+      recab.checked = !exclusive;
+      recab.onchange = (e) => { exclusive = !e.target.checked; localStorage.setItem(EXCL_KEY, exclusive ? "1" : "0"); if (exclusive) releaseMic(); engineNote(); };
+    }
     $("#s-play", body).onclick = play;
     $("#s-go", body).onclick = start;
     $("#s-ab", body).onclick = ab;
@@ -289,7 +363,7 @@
   document.addEventListener("keydown", (e) => { if (KEYS && document.getElementById("sh-root")) KEYS(e); });
   // rời trang thì tắt micro
   window.addEventListener("hashchange", () => {
-    if (!/\/shadow$/.test(location.hash) && micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+    if (!/\/shadow$/.test(location.hash)) releaseMic();
   });
 
   window.Shadow = { render, supported: !!SR };

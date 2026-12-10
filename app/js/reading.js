@@ -198,7 +198,7 @@
       const qs = d.questions.filter((q) => parts.includes(q.part));
       st = { parts, pages, qs, ans: {}, sec: {}, page: 0, t0: Date.now(), tp: Date.now(), limit: LIMIT[scope] * 60, done: false };
       document.body.classList.add("exam-mode");
-      el.innerHTML = html`<div class="exam-bar card"><b>⏱ <span id="r-clock">${mmss(st.limit)}</span></b>
+      el.innerHTML = html`<div class="exam-bar card"><b>⏱ còn <span id="r-clock">${mmss(st.limit)}</span></b>
           <span id="r-status" class="muted small"></span>
           <button class="btn ghost" id="r-prev">‹</button><button class="btn ghost" id="r-next">›</button>
           <button class="btn ghost" id="r-sheet-btn"><span>📝 Phiếu (<span id="r-cnt">0</span>/${qs.length})</span></button>
@@ -307,7 +307,7 @@
       <div class="card"><div class="actions">${raw(chips.map(([k, lab]) => `<button class="chip ${k === filter ? "good" : ""}" data-f="${k}">${lab}</button>`).join(""))}</div>
         <p class="muted small">Chỗ trống Part 6 hiện đáp án đúng; mỗi câu có dịch 🇻🇳 và giải thích 💡; số giây = thời gian bạn dành cho câu (đỏ = chậm hơn mục tiêu 1.5 lần).</p></div>
       <div id="rr-list"></div>
-      <div class="actions"><a class="btn ghost" href="#/ets">‹ Đề ETS</a><a class="btn ghost" href="#/ets/r/${book}/${n}/exam">Thi lại</a></div>`;
+      <div class="actions"><a class="btn ghost" href="#/ets">‹ Đề ETS</a><a class="btn ghost" href="#/ets/r/${book}/${n}/exam">${all.length ? "Thi lại" : "⏱ Thi đề này"}</a></div>`;
     $$("[data-f]", el).forEach((b) => (b.onclick = () => { filter = b.dataset.f; $$("[data-f]", el).forEach((x) => x.classList.toggle("good", x === b)); draw(); }));
     draw();
   };
@@ -347,7 +347,7 @@
         <div class="task-foot"><button class="btn" id="rs-check">${fb ? "Kiểm tra" : "Câu tiếp ›"}</button></div>
         <div class="actions">${raw(L ? `<button class="btn ghost small-btn" id="rs-prev" ${cur ? "" : "disabled"}>‹ Câu trước</button>
           <button class="btn ghost small-btn" id="rs-next" ${cur + 1 < L.length ? "" : "disabled"}>Bỏ qua / câu sau ›</button>` : "")}
-          <button class="btn ghost small-btn" id="rs-stop">Dừng và xem kết quả</button></div>`;
+          <button class="btn ghost small-btn" id="rs-stop" ${L && !nDone ? 'style="display:none"' : ""}>Kết thúc, xem kết quả${L ? ` (${nDone}/${L.length})` : ""}</button></div>`;
       if (L) {
         const bindNav = () => $$(".qn", el).forEach((b) => (b.onclick = () => step(+b.dataset.k)));
         bindNav(); el._bindNav = bindNav;
@@ -363,16 +363,17 @@
         ans[+b.dataset.q] = +b.dataset.i;
         $$(`.ets-opt[data-q="${b.dataset.q}"]`, el).forEach((x) => x.classList.toggle("sel", x === b));
       }));
-      $("#rs-stop", el).onclick = finish;
+      if ($("#rs-stop", el)) $("#rs-stop", el).onclick = finish;
       const reveal = (a) => {
         $("#rs-g", el).innerHTML = groupHtml(d, g, { ans: a, show: true, only: qs.map((q) => q.n) });
         for (const q of qs) $(`[data-qq="${q.n}"]`, el)?.classList.add(a[q.n] === q.ans ? "ok" : "bad");
         $("#rs-check", el).textContent = L && nextTodo() < 0 ? "Xem kết quả" : "Tiếp ›";
-        if (L) { const nav = $(".qnav", el); if (nav) nav.outerHTML = Ets._ui.qnavHtml(L, done, cur); el._bindNav(); }
+        if (L) { const nav = $(".qnav", el); if (nav) nav.outerHTML = Ets._ui.qnavHtml(L, done, cur); el._bindNav();
+          const sb = $("#rs-stop", el); sb.style.display = ""; sb.textContent = `Kết thúc, xem kết quả (${done.filter(Boolean).length}/${L.length})`; }
       };
       $("#rs-check", el).onclick = () => {
         if (checked) return step();
-        if (qs.some((q) => ans[q.n] == null)) return U.toast("Chọn đáp án cho mọi câu");
+        if (qs.some((q) => ans[q.n] == null)) return U.toast("Hãy trả lời đủ các câu trước đã");
         checked = true;
         const sec = (Date.now() - t0) / 1000 / qs.length;
         const rows = qs.map((q) => { const ok = ans[q.n] === q.ans; record(q, ok); return { q, ok, chosen: ans[q.n], sec }; });
@@ -406,6 +407,9 @@
   Views.etsRPart = async ({ book, n, p }, el) => {
     const d = await load(book, n);
     if (!d) throw new Error("Chưa có dữ liệu Reading của đề này");
+    if (reserved(d.book, d.test)) { el.innerHTML = html`<h1>🔒 ${d.title}</h1><div class="card"><p>Đề này đang được <b>giữ lại để thi định kỳ</b> — luyện trước thì điểm thi sau sẽ cao hơn thực lực.</p>
+          <p class="muted small">Thi full đề này một lần (hoặc bỏ chọn "Giữ Test 9–10" trên trang Đề ETS) thì luyện từng Part được.</p>
+          <div class="actions"><a class="btn" href="#/ets">‹ Đề ETS</a></div></div>`; return; }
     const list = d.groups.filter((g) => g.part === +p).map((g) => ({ d, g, qs: g.qs.map((x) => d._q[x]) }));
     return runSession(el, {
       title: `${d.title} · ${PARTN[p]}`, mode: "practice", src: "part", attMode: "part", list,
@@ -438,7 +442,7 @@
     }
     pool.sort((a, b) => a.w - b.w);
     const list = pool.slice(0, { 5: 20, 6: 4, 7: 6 }[p]);
-    if (!list.length) throw new Error("Chưa có câu Reading nào để luyện");
+    if (!list.length) { el.innerHTML = html`<h1>📖 ${PARTN[p]}</h1><div class="card"><p>Không còn câu phù hợp (các đề 🔒 đang được giữ để thi định kỳ).</p><a class="btn" href="#/ets">‹ Đề ETS</a></div>`; return; }
     return runSession(el, {
       title: `📖 ${PARTN[p]} · trộn ${Object.keys(tests).length} đề`, mode: "practice", src: "drill", attMode: "drill",
       list: list.map((x) => ({ d: x.d, g: x.g, qs: x.qs })),
@@ -477,7 +481,7 @@
     bind();
     $("#re-check", box).onclick = () => {
       if (done) return onGraded(null);
-      if (chosen == null) return U.toast("Chọn đáp án trước");
+      if (chosen == null) return U.toast("Hãy trả lời câu hỏi trước đã");
       done = true; const ok = chosen === q.ans;
       record(q, ok, { review: true }); Store.reviewMistake(item.ref, ok);
       $("#re-g", box).innerHTML = drawQ(true);

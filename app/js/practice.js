@@ -67,7 +67,7 @@
   // =====================================================================
   Views.practice = async (p, el) => {
     await Content.loadAll(); Insight.index();
-    const pl = Store.data.placement.slice(-1)[0];
+    const pl = Store.data.placement.filter((x) => x.src !== "ets-cat").slice(-1)[0]; // chỉ bài kiểm tra đầu vào (Đánh giá nhanh ghi chung danh sách)
     const due = Insight.relistenDue().length, ret = Insight.retentionDue().length;
     const active = Object.values(Store.data.relisten).filter((m) => !m.done).length;
     const grad = Object.values(Store.data.relisten).filter((m) => m.done).length;
@@ -83,31 +83,20 @@
         return html`<a class="chip ${e ? (e.ok / e.total >= 0.8 ? "good" : "") : ""}" href="#/exam/${b.id}/${kind}/${n}">${lab}${raw(e ? ` <b>${Math.round((e.ok / e.total) * 100)}%</b>` : "")}</a>`;
       }).join(""))}</div>`;
     }).join("");
+    // Tab Luyện tập = ôn & luyện hằng ngày bằng bài sách. Đo trình độ / luyện kỹ năng ở tab Năng lực; thi đề thật ở tab Đề ETS;
+    // báo cáo tuần ở Tiến độ › Thống kê; cách học ở nút 💡 trong từng unit.
     el.innerHTML = html`<h1>🎯 Luyện tập</h1>
-      <section class="row2">
-        <a class="card action" href="#/placement"><h3>📏 Kiểm tra đầu vào</h3>
-          <p>${pl ? html`Lần gần nhất: Listening ≈ <b>${pl.est}</b> (${new Date(pl.at).toLocaleDateString("vi-VN")})` : "Chưa làm — 14 đoạn nghe, khoảng 15 phút"}</p>
-          <p class="muted small">Ước lượng điểm TOEIC Listening và gợi ý cấu hình lộ trình theo trình độ.</p></a>
-        <a class="card action" href="#/relisten"><h3>📒 Sổ lỗi sai & ôn bài cũ ${raw(due + ret ? `<span class="badge">${due + ret}</span>` : "")}</h3>
-          <p>${due} câu đến hạn ôn · ${ret} bài cần kiểm tra lại độ nhớ</p>
-          <p class="muted small">Đang theo dõi ${active} câu · đã thuộc ${grad} câu (ôn đúng 5 lần: 1-3-7-21-60 ngày).</p></a>
-      </section>
-      <section class="row2">
-        <a class="card action" href="#/reflex"><h3>⚡ Phản xạ Part 2</h3>
-          <p>Nghe 1 câu hỏi → chọn câu đáp đúng trong vài giây.</p>
-          <p class="muted small">${dr.p2 ? `Đã làm ${dr.p2} câu · đúng ${pctTxt(dr.p2Ok, dr.p2)}` : "Chưa làm"}</p></a>
-        <a class="card action" href="#/stats"><h3>📊 Báo cáo tuần</h3>
-          <p>${est ? html`Listening ước lượng ≈ <b>${est.score}</b> <span class="muted small">(${est.src})</span>` : "Làm bài hoặc kiểm tra đầu vào để có ước lượng điểm."}</p>
-          <p class="muted small">Điểm mạnh, điểm yếu theo dạng câu hỏi, loại lỗi chép chính tả, gợi ý tuần tới.</p></a>
-      </section>
-      ${raw(window.Ability ? `<a class="card action" href="#/ability"><h3>🧭 Luyện theo năng lực</h3><p class="muted small">Đánh giá nhanh 20 câu ETS thích ứng, bản đồ năng lực từng dạng câu, app tự chọn bài vừa sức.</p></a>` : "")}
-      ${raw(window.Ets && Ets.IDX.tests.length ? (() => { const l = Ets.latestFull(); return html`<a class="card action" href="#/ets"><h3>🏆 Đề ETS 2023 · 2024 <span class="muted small">${Ets.IDX.tests.length} đề Listening${window.EtsR && EtsR.IDX ? ` + ${EtsR.IDX.length} đề Reading` : ""}</span></h3>
-        <p>${l ? html`Điểm ETS gần nhất: <b>${l.scaled}</b> (${new Date(l.at).toLocaleDateString("vi-VN")})` : "Thi 1 đề full 45 phút để có điểm quy đổi và chẩn đoán điểm yếu."}</p>
-        <p class="muted small">Thi thật · xem lại từng câu với lời thoại · luyện theo Part và theo dạng câu yếu · từ vựng ETS.</p></a>`; })() : "")}
-      <a class="card action" href="#/guide"><h3>💡 Cách học 1 unit hiệu quả</h3><p class="muted small">Quy trình 8 bước và cách xử lý từng điểm yếu.</p></a>
-      <div class="card"><h3>⏱ Thi thử tính giờ</h3>
-        <p class="muted small">Audio phát liên tục như phòng thi, không xem lời thoại, không nghe lại; nộp bài khi hết giờ. Câu sai được đưa vào Sổ lỗi sai.</p>
-        ${raw(examChips)}</div>`;
+      <p class="muted">Ôn lại câu từng sai và luyện phản xạ bằng bài trong sách. Đo trình độ và luyện theo kỹ năng ở tab <a href="#/ability">🧭 Năng lực</a>; thi đề thật ở tab <a href="#/ets">🏆 Đề ETS</a>.</p>
+      <a class="card action continue" href="#/relisten"><h3>📒 Sổ lỗi sai & ôn bài cũ ${raw(due + ret ? `<span class="badge">${due + ret}</span>` : "")}</h3>
+        <p>${due + ret ? html`<b>${due}</b> câu đến hạn ôn · <b>${ret}</b> bài cần kiểm tra lại độ nhớ — làm trước khi học bài mới.` : "Hôm nay chưa có gì đến hạn ôn."}</p>
+        <p class="muted small">Đang theo dõi ${active} câu · đã thuộc ${grad} câu (ôn đúng 5 lần: hôm sau → 3 → 7 → 21 → 60 ngày).</p></a>
+      <a class="card action" href="#/reflex"><h3>⚡ Phản xạ Part 2</h3>
+        <p>Nghe 1 câu hỏi → chọn câu đáp đúng trong vài giây.</p>
+        <p class="muted small">${dr.p2 ? `Đã làm ${dr.p2} câu · đúng ${pctTxt(dr.p2Ok, dr.p2)}` : "Chưa làm"}</p></a>
+      <div class="card"><h3>⏱ Thi thử tính giờ (bài trong sách)</h3>
+        <p class="muted small">Bài Testing của Tactics và chuyên đề TOEIC: audio phát liên tục như phòng thi, không xem lời thoại, không nghe lại; hết giờ tự nộp. Câu sai được đưa vào Sổ lỗi sai.</p>
+        ${raw(examChips)}</div>
+      <p class="muted small">Bài kiểm tra đầu vào theo sách Tactics (14 đoạn nghe, ~15 phút) để chọn cấu hình lộ trình: <a href="#/placement">${pl ? `làm lại (lần trước ≈ ${pl.est})` : "làm bài"}</a> — hoặc dùng <a href="#/ability/check">Đánh giá nhanh</a> ở tab Năng lực.</p>`;
   };
 
   // =====================================================================
@@ -156,7 +145,10 @@
       const upd = () => { $("#pl-left", el).textContent = `(còn ${left} lượt)`; $("#pl-play", el).disabled = left <= 0; };
       const play = () => { if (left <= 0) return; left--; upd(); playWait(c.seg.track, c.seg.start, c.seg.end, "Kiểm tra đầu vào", token); };
       $("#pl-play", el).onclick = play; upd(); play();
+      let warned = false;
       $("#pl-next", el).onclick = () => {
+        const blank = c.qs.filter((q, k) => !answered(q, $(`[data-q="p${k}"]`, el))).length;
+        if (blank && !warned) { warned = true; return U.toast(`Còn ${blank} câu chưa trả lời — bấm lần nữa để sang đoạn sau (câu trống tính là sai).`, 4000); }
         c.qs.forEach((q, k) => res.push({ q, ok: qGrade(q, $(`[data-q="p${k}"]`, el), false) }));
         Player.stop(); next();
       };
@@ -215,7 +207,7 @@
       el.innerHTML = html`<h1>📒 Sổ lỗi sai & ôn bài cũ</h1><div class="card">
         <p>🎉 Không có câu nào đến hạn.</p>
         <p class="muted">Đang theo dõi ${all.filter((m) => !m.done).length} câu${raw(next ? ` · câu kế tiếp đến hạn ${new Date(next.due).toLocaleString("vi-VN")}` : "")} · đã thuộc ${all.filter((m) => m.done).length} câu.</p>
-        <p class="muted small">Câu trả lời sai và câu chép chính tả dưới 70% được tự đưa vào sổ, ôn lại sau 1-3-7-21-60 ngày. Unit làm xong (≥ 90% câu) được kiểm tra lại độ nhớ sau 7 và 30 ngày.</p>
+        <p class="muted small">Câu trả lời sai và câu chép chính tả dưới 70% được tự đưa vào sổ, ôn lại sau hôm sau → 3 → 7 → 21 → 60 ngày. Unit làm xong (≥ 90% câu) được kiểm tra lại độ nhớ sau 7 và 30 ngày.</p>
         ${raw(rs.r7.n ? html`<p>Độ nhớ sau 7 ngày: <b>${Math.round(rs.r7.avg * 100)}%</b> (lúc học ${Math.round(rs.r7.base * 100)}%)${raw(rs.r30.n ? html` · sau 30 ngày: <b>${Math.round(rs.r30.avg * 100)}%</b>` : "")}</p>` : "")}
         <a class="btn ghost" href="#/practice">‹ Luyện tập</a></div>`;
       return;
@@ -253,7 +245,7 @@
         $("#r-check", el).onclick = () => {
           if (done) return next();
           const row = $('[data-q="r0"]', el);
-          if (!answered(q, row)) return U.toast("Chọn hoặc gõ đáp án trước");
+          if (!answered(q, row)) return U.toast("Hãy trả lời câu hỏi trước đã");
           const good = qGrade(q, row); done = true; if (good) okN++;
           Store.recordQuiz(it.ref, good, { review: true });
           if (it.mistake) Store.reviewMistake(it.ref, good);
@@ -276,7 +268,7 @@
         $("#r-play", el).onclick = () => play(); $("#r-slow", el).onclick = () => play(0.75); play();
         const check = () => {
           if (done) return next();
-          const typed = $("#r-text", el).value; if (!typed.trim()) return U.toast("Gõ câu bạn nghe được trước");
+          const typed = $("#r-text", el).value; if (!typed.trim()) return U.toast("Hãy gõ câu bạn nghe được trước đã");
           const d = U.wordDiff(ln.text, typed); done = true;
           const good = d.score >= 0.8; if (good) okN++;
           Store.recordDict(it.ref, d.score, d.words.filter((w) => w.s === "miss").flatMap((w) => U.tokens(w.t)), { review: true, plays, cats: Insight.classifyDiff(d), tok: d.total });
@@ -422,14 +414,14 @@
       const dur = Content.track(s.track)?.dur || 0;
       return { s, start: first ? first.start : 0, end: Math.max(last ? last.end + 6 : 0, Math.min(dur, (last ? last.end : 0) + 25)) };
     });
-    const total = Math.round(segs.reduce((a, x) => a + (x.end - x.start), 0) + 30);
+    const total = Math.round(segs.reduce((a, x) => a + (x.end - x.start), 0) + 20);
     const title = kind === "test" ? `${b.title} · Testing ${n}` : `${b.title} · ${Content.unitWord(book)} ${n}`;
     const back = kind === "test" ? `#/book/${book}/test/${n}` : `#/book/${book}/unit/${n}`;
     el.innerHTML = html`<div class="crumbs"><a href="#/practice">Luyện tập</a> › Thi thử › ${title}</div>
       <h1>⏱ Thi thử: ${title}</h1>
       <div class="card"><p>${qs.length} câu · audio khoảng <b>${Math.ceil(total / 60)} phút</b>, phát liên tục ${secs.length} phần.</p>
         <ul class="small"><li>Đọc trước câu hỏi trong lúc chờ. Không xem lời thoại, không nghe lại, không tua.</li>
-          <li>Hết audio có thêm 30 giây rồi tự nộp bài. Có thể nộp sớm.</li>
+          <li>Hết audio có thêm 20 giây rồi tự nộp bài. Có thể nộp sớm.</li>
           <li>Câu sai được đưa vào Sổ lỗi sai; kết quả tính vào thống kê.</li></ul>
         <button class="btn big" id="e-go">Bắt đầu thi</button> <a class="btn ghost" href="${back}">Quay lại bài</a></div>`;
     let t0 = 0, tick = null, submitted = false;
@@ -452,14 +444,19 @@
     $("#e-go", el).onclick = async () => {
       document.body.classList.add("exam-mode");
       el.innerHTML = html`<div id="e-top"></div>
-        <div class="exam-bar card"><b>⏱ <span id="e-clock">0:00</span></b> / ${U.fmtTime(total)} · <span id="e-status">Đang phát phần 1/${secs.length}</span>
+        <div class="exam-bar card"><b>⏱ còn <span id="e-clock">${U.fmtTime(total)}</span></b> · <span id="e-status">Đang phát phần 1/${secs.length}</span>
           <button class="btn" id="e-submit">Nộp bài</button></div>
         ${raw(secs.map((s, si) => html`<section class="card section"><h2>${s.title}</h2>
           ${raw(s.img ? html`<img class="sec-img" src="${raw(U.encPath(s.img))}" alt="">` : "")}
           ${raw(qs.map((q, k) => (q._sec === s ? qBlock(q, "e" + k, k === 0 || qs[k - 1]._task !== q._task) : "")).join(""))}</section>`).join(""))}`;
       t0 = Date.now();
-      tick = setInterval(() => { const c = $("#e-clock", el); if (c) c.textContent = U.fmtTime((Date.now() - t0) / 1000); }, 500);
-      $("#e-submit", el).onclick = () => { if (!Player.audio.paused && !confirm("Audio vẫn đang phát. Nộp bài ngay?")) return; submit(); };
+      tick = setInterval(() => { const c = $("#e-clock", el); if (c) c.textContent = U.fmtTime(Math.max(0, total - (Date.now() - t0) / 1000)); }, 500);
+      $("#e-submit", el).onclick = () => {
+        const blank = qs.filter((q, k) => !answered(q, $(`[data-q="e${k}"]`, el))).length;
+        const why = [!Player.audio.paused ? "Audio vẫn đang phát." : "", blank ? `Còn ${blank} câu bỏ trống (tính là sai).` : ""].filter(Boolean).join(" ");
+        if (why && !confirm(why + " Nộp bài ngay?")) return;
+        submit();
+      };
       for (let i = 0; i < segs.length && token === RUN && !submitted; i++) {
         $("#e-status", el) && ($("#e-status", el).textContent = `Đang phát phần ${i + 1}/${segs.length}: ${segs[i].s.title}`);
         await playWait(segs[i].s.track, segs[i].start, segs[i].end, "Thi thử · " + segs[i].s.title, token);
@@ -470,7 +467,7 @@
         }
       }
       if (submitted || token !== RUN) return;
-      let left = 30;
+      let left = 20;
       const cd = setInterval(() => {
         if (submitted || token !== RUN) return clearInterval(cd);
         $("#e-status", el) && ($("#e-status", el).textContent = `Hết audio — tự nộp sau ${left}s`);

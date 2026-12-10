@@ -257,7 +257,7 @@
       if (e.key !== "Enter" || e.shiftKey) return;
       e.preventDefault();
       if (done) return;
-      const typed = ta.value; if (!typed.trim()) return U.toast("Gõ câu bạn nghe được trước");
+      const typed = ta.value; if (!typed.trim()) return U.toast("Hãy gõ câu bạn nghe được trước đã");
       const df = U.wordDiff(l.text, typed); done = true;
       const ref = `${d.book}:${d.test}:${l.id}`;
       Store.recordDict("ets:" + ref, df.score, df.words.filter((w) => w.s === "miss").flatMap((w) => U.tokens(w.t)), { plays, cats: Insight.classifyDiff(df), tok: df.total, noMistake: true });
@@ -274,22 +274,19 @@
   Views.ets = async (p, el) => {
     if (!IDX.tests.length) {
       el.innerHTML = html`<h1>🏆 Đề ETS</h1><div class="card"><p>Chưa có dữ liệu đề ETS.</p>
-        <p class="muted small">Soạn tools/src/ets23|ets24/tNN.json rồi chạy <code>python tools/build_ets.py ets23 all</code>.</p></div>`;
+        <p class="muted small">Chưa có đề nào trong thư mục app/data/ets/.</p></div>`;
       return;
     }
     const att = E().att, full = attemptsFull(), last = full.slice(-1)[0];
     const its = items(Date.now() - 120 * DAY);
-    const byPart = groupAcc(its, (x) => x.part.slice(1)), byTag = groupAcc(its, (x) => x.tag), byAcc = groupAcc(its, (x) => x.accent);
-    const est = Insight.currentEstimate();
+    const byPart = groupAcc(its, (x) => x.part.slice(1)), byAcc = groupAcc(its, (x) => x.accent);
     const fc = forecast();
     // độ bền tập trung: nửa đầu vs nửa cuối của Part 3+4 trong các lần thi full
     const fat = { a: { ok: 0, n: 0 }, b: { ok: 0, n: 0 } };
     for (const a of full.slice(-5)) for (const it of a.items) if (it[0] >= 32) { const k = it[0] <= 66 ? "a" : "b"; fat[k].n++; fat[k].ok += it[1]; }
-    const weak = weakTags(Date.now() - 120 * DAY);
     const bar = (v, good = 0.75, bad = 0.6) => U.bar(v.ok, v.n, v.ok / v.n >= good ? "var(--good)" : v.ok / v.n < bad ? "var(--bad)" : "");
     const rows = (g, labels, order) => (order || Object.keys(g)).filter((k) => g[k]).map((k) =>
       html`<div class="skill"><span>${labels[k] || k}</span>${raw(bar(g[k]))}<span class="muted small">${pct(g[k].ok, g[k].n)}% · ${g[k].n}</span></div>`).join("");
-    const tagOrder = Object.keys(TAG).filter((k) => byTag[k]).sort((a, b) => byTag[a].ok / byTag[a].n - byTag[b].ok / byTag[b].n);
     const books = IDX.books.map((b) => {
       const ts = IDX.tests.filter((t) => t.book === b.id).sort((x, y) => x.n - y.n);
       if (!ts.length) return "";
@@ -316,13 +313,11 @@
         <div class="stat"><b>${last ? last.scaled : "—"}</b><span>điểm ETS gần nhất${raw(last ? ` (${fmtDate(last.at)})` : "")}</span></div>
         <div class="stat"><b>${full.length}</b><span>lần thi full</span></div>
         <div class="stat"><b>${its.length ? pct(its.filter((x) => x.ok).length, its.length) + "%" : "—"}</b><span>đúng (120 ngày, ${its.length} câu)</span></div>
-        <div class="stat"><b>${est ? est.score : "—"}</b><span>Listening hiện tại</span></div>
       </section>
-      <a class="card action" href="#/ability"><h3>🧭 Luyện theo năng lực</h3><p class="muted small">Đánh giá nhanh 20 câu thích ứng → bản đồ năng lực từng dạng câu → app tự chọn bài tiếp theo vừa sức (học sách, luyện câu ETS cùng dạng, thi định kỳ).</p></a>
       ${raw(!full.length ? html`<div class="card"><h3>Bắt đầu thế nào?</h3>
         <ol class="small"><li>Thi <b>1 đề full</b> (45 phút, như thi thật) để có điểm quy đổi và chẩn đoán điểm yếu.</li>
           <li>Xem lại từng câu sai: nghe lại đoạn chứa đáp án, đọc lời thoại, chép chính tả câu đó.</li>
-          <li>Luyện theo điểm yếu (gợi ý bên dưới) và theo Part; 3–4 tuần thi 1 đề mới.</li></ol>
+          <li>Luyện điểm yếu ở tab <a href="#/ability">🧭 Năng lực</a> và luyện theo Part bên dưới; 3–4 tuần thi 1 đề mới.</li></ol>
         <p class="muted small">🔒 Test 9–10 của mỗi bộ được giữ lại để thi định kỳ (không xuất hiện trong luyện tập cho tới khi bạn thi full). Đề đã luyện rồi thì điểm thi lại sẽ cao hơn thực lực.</p></div>` : "")}
       ${raw(full.length ? html`<div class="row2">
         <div class="card"><h3>📈 Điểm ETS theo thời gian</h3>
@@ -334,15 +329,11 @@
           ${raw(Object.keys(byAcc).length ? html`<h3>Theo giọng đọc</h3>${raw(rows(byAcc, ACC, ["Am", "Cn", "Br", "Au"]))}` : "")}
           ${raw(fat.a.n >= 20 && fat.b.n >= 20 ? html`<p class="small">Độ bền tập trung: Q32–66 đúng <b>${pct(fat.a.ok, fat.a.n)}%</b>, Q67–100 đúng <b>${pct(fat.b.ok, fat.b.n)}%</b>${raw(fat.a.ok / fat.a.n - fat.b.ok / fat.b.n > 0.1 ? " — giảm rõ ở cuối đề: luyện nghe liên tục 45 phút, đọc trước câu hỏi Part 4." : "")}</p>` : "")}</div>
       </div>` : "")}
-      ${raw(its.length ? html`<div class="row2">
-        <div class="card"><h3>🔍 Chẩn đoán theo dạng câu</h3>${raw(rows(byTag, TAG, tagOrder))}</div>
-        <div class="card"><h3>🎯 Nên luyện gì</h3>${raw(weak.length ? weak.slice(0, 4).map((w) => html`<div class="reco"><b>${w.label}</b> <span class="muted small">đúng ${Math.round(w.acc * 100)}% (${w.n} câu)</span>
-            <p class="small">${RECO[w.key] || ""}</p><a class="btn small-btn" href="#/ets/drill/tag/${w.key}">Luyện 10 câu dạng này ›</a></div>`).join("")
-          : `<p class="muted">Chưa có dạng nào dưới 65% (cần ≥ 6 câu mỗi dạng).</p>`)}
-          ${raw(Object.entries(byAcc).filter(([, v]) => v.n >= 10 && v.ok / v.n < 0.6).map(([k, v]) => html`<div class="reco"><b>${ACC[k]}</b> <span class="muted small">đúng ${pct(v.ok, v.n)}%</span>
-            <p class="small">Luyện các câu giọng này, chép chính tả câu chứa đáp án.</p><a class="btn small-btn" href="#/ets/drill/acc/${k}">Luyện giọng này ›</a></div>`).join(""))}
-          <div class="actions"><a class="btn ghost" href="#/ets/drill/wrong/1">📒 Làm lại câu ETS từng sai</a><a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS</a></div></div>
-      </div>` : html`<div class="actions"><a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS hay gặp</a></div>`)}
+      ${raw(html`<div class="card"><h3>🎯 Luyện tiếp</h3>
+        ${raw(Object.entries(byAcc).filter(([, v]) => v.n >= 10 && v.ok / v.n < 0.6).map(([k, v]) => html`<div class="reco"><b>${ACC[k]}</b> <span class="muted small">đúng ${pct(v.ok, v.n)}%</span>
+          <p class="small">Luyện các câu giọng này, chép chính tả câu chứa đáp án.</p><a class="btn small-btn" href="#/ets/drill/acc/${k}">Luyện giọng này ›</a></div>`).join(""))}
+        <div class="actions"><a class="btn" href="#/ability">🧭 Luyện kỹ năng yếu ›</a>${raw(its.length ? `<a class="btn ghost" href="#/ets/drill/wrong/1">📒 Làm lại câu ETS từng sai</a>` : "")}<a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS</a></div>
+        <p class="muted small">Chẩn đoán theo từng dạng câu (Wh-, Yes/No, hàm ý, biểu đồ…) và bài luyện vừa sức nằm ở tab Năng lực.</p></div>`)}
       <div class="card"><h3>Luyện theo Part (trộn mọi đề)</h3>
         <div class="et-sh"><span>🎧 Listening</span></div><div class="actions">${raw([1, 2, 3, 4].map((pp) => `<a class="btn ghost" href="#/ets/drill/part/${pp}">${PARTN[pp]}</a>`).join(""))}</div>
         ${raw(window.EtsR && EtsR.IDX.length ? html`<div class="et-sh"><span>📖 Reading</span></div><div class="actions">${raw([5, 6, 7].map((pp) => `<a class="btn ghost" href="#/ets/r/drill/${pp}">${EtsR.PARTN[pp]}</a>`).join(""))}</div>` : "")}
@@ -374,7 +365,7 @@
     if (target) {
       if (nowY >= target) text += ` Đã đạt mục tiêu ${target}.`;
       else if (slope > 0.05) text += ` Với tốc độ này sẽ đạt mục tiêu ${target} sau khoảng <b>${Math.ceil((target - nowY) / slope / 7)}</b> tuần.`;
-      else text += ` Chưa tăng — cần thay đổi cách học để đạt ${target} (xem "Nên luyện gì").`;
+      else text += ` Chưa tăng — cần thay đổi cách học để đạt ${target} — xem tab 🧭 Năng lực để luyện đúng kỹ năng yếu.`;
     }
     return { target, slope, text };
   }
@@ -395,7 +386,7 @@
           <li>Tô đáp án ngay trên câu hỏi hoặc ở phiếu trả lời. Có thể đổi đáp án tới khi nộp.</li>
           <li>Không xem lời thoại, không nghe lại. Hết audio tự nộp sau 20 giây.</li>
           ${raw(prev ? html`<li class="warn">Bạn đã thi đề này ngày ${fmtDate(prev.at)} (${prev.scaled}). Thi lại thường cho điểm cao hơn thực lực.</li>` : "")}
-          ${raw(T ? "" : `<li class="warn">Đề này chưa có mốc thời gian (Whisper): câu hỏi sẽ hiện theo cả Part, không tự chuyển.</li>`)}</ul>
+          ${raw(T ? "" : `<li class="warn">Đề này chưa có mốc thời gian audio: câu hỏi sẽ hiện theo cả Part, không tự chuyển theo audio.</li>`)}</ul>
         <p><label>Phạm vi: <select id="x-scope"><option value="all">Cả đề (100 câu) — có điểm quy đổi</option>
           ${raw([1, 2, 3, 4].map((pp) => `<option value="${pp}">Chỉ ${PARTN[pp]}</option>`).join(""))}</select></label>
           <label class="small"><input type="checkbox" id="x-pause"> Cho phép tạm dừng (không giống thi thật)</label></p>
@@ -411,8 +402,8 @@
       const nextG = d.groups[d.groups.indexOf(gs[gs.length - 1]) + 1];
       const endT = scope === "all" || !nextG ? d.duration : Math.max(gs[gs.length - 1].qEnd || 0, nextG.start - 8);
       state = { parts, qs, gs, ans: {}, t0: Date.now(), startT, endT, cur: null, submitted: false, allowPause };
-      document.body.classList.add("exam-mode");
-      el.innerHTML = html`<div class="exam-bar card"><b>⏱ <span id="x-clock">0:00</span></b> / ${U.fmtTime(endT - startT)}
+      document.body.classList.add("exam-mode"); document.body.classList.toggle("exam-pause-ok", !!allowPause);
+      el.innerHTML = html`<div class="exam-bar card"><b>⏱ còn <span id="x-clock">${U.fmtTime(endT - startT)}</span></b>
           <span id="x-status" class="muted small"></span>
           ${raw(allowPause ? `<button class="btn ghost" id="x-pp">⏸</button>` : "")}
           <button class="btn ghost" id="x-sheet-btn"><span>📝 Phiếu (<span id="x-cnt">0</span>/${qs.length})</span></button>
@@ -434,7 +425,7 @@
       const tick = setInterval(() => {
         if (token !== RUN || state.submitted) return clearInterval(tick);
         const t = Player.audio.currentTime;
-        $("#x-clock", el) && ($("#x-clock", el).textContent = U.fmtTime(t - startT));
+        $("#x-clock", el) && ($("#x-clock", el).textContent = U.fmtTime(Math.max(0, endT - t)));
         if (T) {
           let cur = gs[0];
           for (const g of gs) if (t >= g.start - 1.2) cur = g;
@@ -479,7 +470,7 @@
     }
     function submit() {
       if (!state || state.submitted) return;
-      state.submitted = true; RUN++; Player.stop(); document.body.classList.remove("exam-mode"); el.onclick = null;
+      state.submitted = true; RUN++; Player.stop(); document.body.classList.remove("exam-mode", "exam-pause-ok"); el.onclick = null;
       const rows = state.qs.map((q) => itemRow(q, state.ans[q.n]));
       const ok = rows.filter((r) => r[1]).length;
       const isFull = state.parts.length === 4;
@@ -491,7 +482,7 @@
       Store.save();
       location.hash = `#/ets/${book}/${n}/review/${a.id}`;
     }
-    return () => { RUN++; Player.stop(); document.body.classList.remove("exam-mode"); el.onclick = null; };
+    return () => { RUN++; Player.stop(); document.body.classList.remove("exam-mode", "exam-pause-ok"); el.onclick = null; };
   };
 
   // =====================================================================
@@ -501,7 +492,8 @@
     const d = await load(book, n);
     if (!d) throw new Error("Chưa có dữ liệu đề này");
     const token = ++RUN;
-    const a = id ? E().att.find((x) => String(x.id) === String(id)) : null;
+    const a = id ? E().att.find((x) => String(x.id) === String(id))
+      : E().att.filter((x) => x.book === book && x.n === +n && x.mode !== "drill").slice(-1)[0] || null;
     const chosen = {}; if (a) for (const r of a.items) chosen[r[0]] = r[5];
     const inAtt = (q) => !a || a.items.some((r) => r[0] === q.n);
     let filter = a && a.items.some((r) => !r[1]) ? "wrong" : "all";
@@ -556,7 +548,7 @@
         <label class="small"><input type="checkbox" id="rv-vi" checked> Hiện bản dịch</label></div>
         <p class="muted small">Bấm vào câu trong lời thoại để nghe lại; ✍️ để chép chính tả câu đó (câu &lt; 70% được đưa vào Sổ lỗi sai). Câu tô vàng là câu chứa đáp án.</p></div>
       <div id="rv-list"></div>
-      <div class="actions"><a class="btn ghost" href="#/ets">‹ Đề ETS</a><a class="btn ghost" href="#/ets/${book}/${n}/exam">Thi lại</a></div>`;
+      <div class="actions"><a class="btn ghost" href="#/ets">‹ Đề ETS</a><a class="btn ghost" href="#/ets/${book}/${n}/exam">${E().att.some((x) => x.book === book && x.n === +n && x.mode !== "drill") ? "Thi lại" : "⏱ Thi đề này"}</a></div>`;
     $$("[data-f]", el).forEach((b) => (b.onclick = () => { filter = b.dataset.f; $$("[data-f]", el).forEach((x) => x.classList.toggle("good", x === b)); draw(); }));
     $("#rv-vi", el).onchange = (e) => el.classList.toggle("hide-vi", !e.target.checked);
     draw();
@@ -592,14 +584,14 @@
           <div id="pp-script"></div></div>
         <div class="actions"><button class="btn ghost small-btn" id="pp-prev" ${i ? "" : "disabled"}>‹ Câu trước</button>
           <button class="btn ghost small-btn" id="pp-next" ${i + 1 < list.length ? "" : "disabled"}>Bỏ qua / câu sau ›</button>
-          ${raw(nDone ? `<button class="btn ghost small-btn" id="pp-end">Kết thúc, xem kết quả (${nDone}/${list.length})</button>` : "")}</div>`;
+          <button class="btn ghost small-btn" id="pp-end" ${nDone ? "" : 'style="display:none"'}>Kết thúc, xem kết quả (${nDone}/${list.length})</button></div>`;
       const play = () => playWait(d, ...grpSpan(g), d.title, tk);
       $("#pp-play", el).onclick = play;
       const bindNav = () => $$(".qn", el).forEach((b) => (b.onclick = () => show(+b.dataset.k)));
       bindNav();
       $("#pp-prev", el).onclick = () => show(i - 1);
       $("#pp-next", el).onclick = () => show(i + 1);
-      if ($("#pp-end", el)) $("#pp-end", el).onclick = finish;
+      $("#pp-end", el).onclick = finish;
       $$(".ets-opt", el).forEach((b) => (b.onclick = () => {
         if (checked) return;
         ans[+b.dataset.q] = +b.dataset.i;
@@ -617,10 +609,11 @@
         $("#pp-check", el).textContent = nextTodo() >= 0 ? "Tiếp ›" : "Xem kết quả";
         const nav = $(".qnav", el); if (nav) nav.outerHTML = qnavHtml(list, done, i);
         bindNav();
+        const eb = $("#pp-end", el); eb.style.display = ""; eb.textContent = `Kết thúc, xem kết quả (${done.filter(Boolean).length}/${list.length})`;
       };
       $("#pp-check", el).onclick = () => {
         if (checked) { const j = nextTodo(); return j >= 0 ? show(j) : finish(); }
-        if (qs.some((q) => ans[q.n] == null)) return U.toast("Chọn đáp án cho mọi câu");
+        if (qs.some((q) => ans[q.n] == null)) return U.toast("Hãy trả lời đủ các câu trước đã");
         checked = true; RUN++; Player.stop();
         done[i] = qs.map((q) => { const ok = ans[q.n] === q.ans; record(q, ok); return { q, ok, chosen: ans[q.n] }; });
         reveal();
@@ -654,7 +647,7 @@
       const tg = groupAcc(res.map((r) => ({ ok: r.ok, tag: r.q.tag })), (x) => x.tag);
       el.innerHTML = html`<h1>${title}</h1><div class="card result-big"><div><b>${ok}/${res.length}</b><span>câu đúng (${pct(ok, res.length)}%)</span></div></div>
         <div class="card"><h3>Theo dạng câu</h3>${raw(Object.entries(tg).map(([k, v]) => html`<div class="skill"><span>${TAG[k]}</span>${raw(U.bar(v.ok, v.n))}<span class="muted small">${v.ok}/${v.n}</span></div>`).join(""))}
-          <p class="muted small">Câu sai đã vào Sổ lỗi sai (ôn lại sau 1-3-7-21-60 ngày).</p>
+          <p class="muted small">Câu sai đã vào Sổ lỗi sai (ôn lại sau hôm sau → 3 → 7 → 21 → 60 ngày).</p>
           <div class="actions"><a class="btn" href="${back}">‹ Quay lại</a><button class="btn ghost" id="pp-again">Luyện tiếp</button></div></div>`;
       $("#pp-again", el).onclick = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
     };
@@ -672,7 +665,10 @@
   Views.etsPart = async ({ book, n, p }, el) => {
     const d = await load(book, n);
     if (!d) throw new Error("Chưa có dữ liệu đề này");
-    if (!timed(d)) throw new Error("Đề này chưa có mốc thời gian audio (chạy Whisper + build lại)");
+    if (!timed(d)) throw new Error("Đề này chưa có mốc thời gian audio nên chưa luyện từng Part được.");
+    if (reserved(d.book, d.test)) { el.innerHTML = html`<h1>🔒 ${d.title}</h1><div class="card"><p>Đề này đang được <b>giữ lại để thi định kỳ</b> — luyện trước thì điểm thi sau sẽ cao hơn thực lực.</p>
+          <p class="muted small">Thi full đề này một lần (hoặc bỏ chọn "Giữ Test 9–10" trên trang Đề ETS) thì luyện từng Part được.</p>
+          <div class="actions"><a class="btn" href="#/ets">‹ Đề ETS</a></div></div>`; return; }
     const token = ++RUN;
     const list = d.groups.filter((g) => g.part === +p).map((g) => ({ d, g, qs: g.qs.map((x) => d._q[x]) }));
     runPractice(el, list, `${d.title} · ${PARTN[p]}`, "#/ets", token);
@@ -791,7 +787,7 @@
       $$(".ets-opt", box).forEach((b) => (b.onclick = () => { if (done) return; chosen = +b.dataset.i; $$(".ets-opt", box).forEach((x) => x.classList.toggle("sel", x === b)); }));
       $("#re-check", box).onclick = () => {
         if (done) return onGraded(null);
-        if (chosen == null) return U.toast("Chọn đáp án trước");
+        if (chosen == null) return U.toast("Hãy trả lời câu hỏi trước đã");
         done = true; const ok = chosen === q.ans;
         record(q, ok, { review: true }); Store.reviewMistake(item.ref, ok);
         $("#re-q", box).innerHTML = qHead(q, true) + optsHtml(q, { chosen, show: true });
@@ -812,7 +808,7 @@
       $("#re-play", box).onclick = () => play(); $("#re-slow", box).onclick = () => play(0.75); play();
       const check = () => {
         if (done) return onGraded(null);
-        const typed = $("#re-text", box).value; if (!typed.trim()) return U.toast("Gõ câu bạn nghe được trước");
+        const typed = $("#re-text", box).value; if (!typed.trim()) return U.toast("Hãy gõ câu bạn nghe được trước đã");
         const df = U.wordDiff(l.text, typed); done = true; const ok = df.score >= 0.8;
         Store.recordDict("ets:" + item.ref, df.score, df.words.filter((w) => w.s === "miss").flatMap((w) => U.tokens(w.t)), { review: true, plays, cats: Insight.classifyDiff(df), tok: df.total });
         Store.reviewMistake(item.ref, ok);

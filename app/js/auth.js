@@ -7,7 +7,7 @@
   const USERS_KEY = "tfl.users";    // ghi đè/thêm tài khoản (đổi mật khẩu, tài khoản mới)
   const SESSION_KEY = "tfl.session"; // {u, t}: tài khoản đang đăng nhập + dấu kiểm theo hash mật khẩu
   const ITER = 5000;
-  const DEFAULT_PASSWORD = "Abc123456";
+  const DEFAULT_PASSWORD = "Kdf123@1#56";
 
   // Tài khoản tạo sẵn. hash = H^ITER(salt:user:password) — sinh bằng tools/make_user.py (giống thuật toán bên dưới).
   const DEFAULT_USERS = {

@@ -96,7 +96,7 @@
 
   // Việc nên làm tiếp (ưu tiên: ôn đến hạn → lộ trình → bước tiếp theo theo năng lực → học tiếp unit)
   // Ôn bài cũ — nhắc mỗi lần vào, theo thứ tự ưu tiên (đều là việc "đến hạn", để lâu thì mất công học trước):
-  //  1. thẻ từ vựng đến hạn (SRS) · 2. câu từng sai đến hạn (Sổ lỗi sai 1-3-7-21-60 ngày, gồm câu chép < 70%)
+  //  1. thẻ từ vựng đến hạn (SRS) · 2. câu từng sai đến hạn (Sổ lỗi sai hôm sau → 3 → 7 → 21 → 60 ngày, gồm câu chép < 70%)
   //  3. bài học xong 7/30 ngày cần kiểm tra lại độ nhớ · 4. bài Testing của nhóm 4 unit vừa học xong mà chưa làm
   function reviewSteps() {
     const out = [];
@@ -203,7 +203,7 @@
     } catch (e) { console.error(e); }
     await Content.loadAll().catch(() => {}); // thẻ từ / bài Testing cần dữ liệu unit
     const review = reviewSteps();
-    const next = await nextSteps(gap != null && gap >= 3 && review.length ? 1 : 3);
+    const next = await nextSteps(gap != null && gap >= 4 && review.length ? 1 : 3);
     return { hi: `${hi}, ${name()}!`, lines, review, next, tip: pick(TIPS, dayNo()) };
   }
 

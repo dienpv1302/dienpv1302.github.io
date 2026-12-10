@@ -290,7 +290,7 @@
           <div class="task-foot">${raw(M.replay ? `<button class="btn ghost" id="ab-play">▶ Nghe lại</button>` : `<span class="muted small">${M.label}: chỉ nghe 1 lần</span>`)}
             <button class="btn" id="ab-check">${M.feedback ? "Kiểm tra" : "Câu tiếp ›"}</button></div>
           <div id="ab-script"></div></div>
-        <div class="actions"><button class="btn ghost small-btn" id="ab-stop">Dừng và xem kết quả</button></div>`;
+        <div class="actions"><button class="btn ghost small-btn" id="ab-stop">Kết thúc, xem kết quả</button></div>`;
       const play = () => ui.playWait(d, ...ui.grpSpan(g), o.title, token);
       if ($("#ab-play", el)) $("#ab-play", el).onclick = play;
       $("#ab-stop", el).onclick = finish;
@@ -301,7 +301,7 @@
       }));
       $("#ab-check", el).onclick = () => {
         if (checked) return step();
-        if (qs.some((q) => ans[q.n] == null)) return U.toast("Chọn đáp án cho mọi câu");
+        if (qs.some((q) => ans[q.n] == null)) return U.toast("Hãy trả lời đủ các câu trước đã");
         checked = true; Player.stop();
         for (const q of qs) {
           const ok = ans[q.n] === q.ans;
@@ -371,7 +371,7 @@
     const lastCat = (Store.data.placement || []).filter((x) => x.src === "ets-cat").slice(-1)[0];
     const PR = nx.PR, PR0 = PR ? profileR(Date.now() - 14 * DAY) : null;
     const tot = PR && PR.score != null && nx.L != null && P.est ? nx.L + PR.score : null;
-    el.innerHTML = html`<div class="crumbs"><a href="#/ets">Đề ETS</a> › Luyện theo năng lực</div>
+    el.innerHTML = html`<div class="crumbs"><a href="#/practice">Luyện tập</a> › Năng lực</div>
       <h1>🧭 Luyện theo năng lực</h1>
       <section class="today wide">
         <div class="stat"><b>${nx.L != null ? nx.L : "—"} ${raw(nx.L != null ? U.cefrTag(U.cefrOf(nx.L, "L"), "Trình độ nghe theo mốc CEFR của ETS") : "")}</b><span>Listening hiện tại${raw(P.est ? "" : " (chưa có)")}</span></div>
@@ -525,7 +525,7 @@
           <div class="card result-big"><div><b>${mine.filter((r) => r.ok).length}/${mine.length}</b><span>câu dạng này đúng</span></div>
             <div><b>${s0.n >= 4 ? s0.m + "% → " : ""}${after.m}%</b><span>mức thành thạo</span></div><div><b>${ok}/${res.length}</b><span>tổng số câu đúng</span></div></div>
           <div class="card"><p class="small">${Ets.RECO[tag] || ""}</p>
-            <p class="muted small">Câu sai đã vào Sổ lỗi sai (ôn lại sau 1-3-7-21-60 ngày). Mở lời thoại các câu sai và chép chính tả câu chứa đáp án để nhớ lâu hơn.</p>
+            <p class="muted small">Câu sai đã vào Sổ lỗi sai (ôn lại sau hôm sau → 3 → 7 → 21 → 60 ngày). Mở lời thoại các câu sai và chép chính tả câu chứa đáp án để nhớ lâu hơn.</p>
             <div class="actions"><a class="btn" href="#/ability">Bước tiếp theo ›</a><a class="btn ghost" href="#/ability/train/${tag}/${mode}" onclick="setTimeout(()=>dispatchEvent(new HashChangeEvent('hashchange')),0)">Luyện tiếp dạng này</a></div></div>`;
       },
     });
@@ -651,7 +651,7 @@
     const a = nx.acts[0];
     if (!a) return "";
     return html`<a class="card action next-card" href="${a.href}"><h3>🧭 Bước tiếp theo: ${a.title}</h3>
-      <p class="muted small">${a.why}</p><p class="muted small">Bản đồ năng lực: 🏆 Đề ETS › 🧭 Luyện theo năng lực</p></a>`;
+      <p class="muted small">${a.why}</p><p class="muted small">Bản đồ năng lực: 🎯 Luyện tập › 🧭 Năng lực</p></a>`;
   }
   async function statsHtml() {
     await ensure();

@@ -13,8 +13,10 @@
 
   Views.unit = async ({ book, n, tab }, el) => {
     n = +n; tab = tab || "lesson";
-    const b = Content.book(book), meta = b.units[n - 1];
-    if (!meta) throw new Error("Không có unit " + n);
+    const b = Content.book(book);
+    if (!b) throw new Error("Không có sách " + book);
+    const meta = b.units[n - 1];
+    if (!meta) throw new Error(`Không có ${Content.unitWord(book)} ${n}`);
     Store.data.lastUnit = { book, n }; Store.save();
     const u = await Content.load(book, n);
     const W = Content.unitWord(book);
@@ -48,7 +50,9 @@
 
   Views.test = async ({ book, n, tab }, el) => {
     n = +n; tab = tab || "lesson";
-    const b = Content.book(book), t = b.tests[n - 1];
+    const b = Content.book(book);
+    if (!b) throw new Error("Không có sách " + book);
+    const t = b.tests[n - 1];
     if (!t) throw new Error("Không có bài Testing " + n);
     const u = await Content.loadTest(book, n);
     const key = "T" + n;
@@ -207,6 +211,10 @@
 
   function checkTask(box, u, book, n, plays = 0) {
     const s = u._sections[box.dataset.sec], t = s.tasks.find((x) => x.id === box.dataset.task);
+    // còn câu bỏ trống: nhắc 1 lần, bấm Kiểm tra lần nữa thì chấm luôn (câu trống tính sai)
+    const blank = t.q.filter((q) => !q.example).filter((q) => { const row = $(`[data-q="${q.id}"]`, box); return q.type === "text" ? !$("input", row).value.trim() : !$("input:checked", row); }).length;
+    if (blank && box.dataset.warned !== "1") { box.dataset.warned = "1"; return U.toast(`Còn ${blank} câu chưa trả lời — bấm Kiểm tra lần nữa để chấm luôn (câu trống tính là sai).`, 4000); }
+    box.dataset.warned = "";
     let ok = 0, total = 0;
     for (const q of t.q) {
       if (q.example) continue;

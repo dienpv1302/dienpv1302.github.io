@@ -273,7 +273,7 @@
               <option value="T" ${raw(lvState.scoreType === "T" ? "selected" : "")}>Tổng 2 kỹ năng (10–990)</option></select></span></label>
           <label>Mục tiêu <input type="number" id="lv-target" min="0" max="990" step="5" value="${lvState.target}" placeholder="vd: 550"></label>
         </div>
-        <p class="small">${raw(pl ? html`Kiểm tra đầu vào gần nhất: <b>Listening ≈ ${pl.est}</b> (${new Date(pl.at).toLocaleDateString("vi-VN")}) <button class="mini" id="lv-use-pl">Dùng điểm này</button> · ` : "")}
+        <p class="small">${raw(pl ? html`${pl.src === "ets-cat" ? "Đánh giá nhanh gần nhất" : args && args.fromPlacement === "ets" ? "Đề ETS gần nhất" : "Kiểm tra đầu vào gần nhất"}: <b>Listening ≈ ${pl.est}</b> (${new Date(pl.at).toLocaleDateString("vi-VN")}) <button class="mini" id="lv-use-pl">Dùng điểm này</button> · ` : "")}
           <a href="#/placement">${pl ? "Làm lại bài kiểm tra đầu vào" : "Chưa biết điểm? Làm bài kiểm tra đầu vào (~15 phút)"} ›</a></p>
         <label class="chk"><input type="checkbox" id="lv-filter" ${raw(lvState.filter ? "checked" : "")}> <b>Lọc bài theo trình độ</b> (bỏ chọn = học tất cả các bài của sách đã chọn)</label>
         ${raw(lvState.filter ? html`

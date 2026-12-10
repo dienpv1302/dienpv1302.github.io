@@ -54,7 +54,7 @@
     const t = unitTag(book, key);
     return t.parts[0] || null;
   }
-  const PART = { P1: "Part 1 · Tả tranh", P2: "Part 2 · Hỏi – đáp", P3: "Part 3 · Hội thoại", P4: "Part 4 · Bài nói ngắn" };
+  const PART = { P1: "Part 1 · Tả tranh", P2: "Part 2 · Hỏi – đáp", P3: "Part 3 · Hội thoại", P4: "Part 4 · Bài nói" };
 
   // Chỉ mục câu hỏi "book:key:qid" -> q (nội dung phải được nạp trước: Content.loadAll)
   let IDX = null, IDXN = -1;
@@ -170,7 +170,7 @@
     }
     for (const p of Store.data.placement || []) {
       const slot = out.find((o) => p.at <= o.end && p.at > o.end - 7 * DAY);
-      if (slot && slot.score == null) { slot.score = p.est; slot.placement = true; }
+      if (slot && slot.score == null) { slot.score = p.est; slot.placement = true; slot.plSrc = p.src === "ets-cat" ? "đánh giá nhanh" : "kiểm tra đầu vào"; }
     }
     for (const a of (window.Ets ? Ets.attemptsFull() : [])) {
       const slot = out.find((o) => a.at <= o.end && a.at > o.end - 7 * DAY);
@@ -183,7 +183,7 @@
     const e = estimate(firstAttempts(Date.now() - 42 * DAY));
     const pl = (Store.data.placement || []).slice(-1)[0];
     if (e && e.n >= 30) return Object.assign(e, { src: "bài làm 6 tuần gần nhất" });
-    if (pl && (!e || pl.at > Date.now() - 42 * DAY)) return { score: pl.est, n: pl.n, src: "bài kiểm tra đầu vào" };
+    if (pl && (!e || pl.at > Date.now() - 42 * DAY)) return { score: pl.est, n: pl.n, src: pl.src === "ets-cat" ? "đánh giá nhanh" : "bài kiểm tra đầu vào" };
     return e ? Object.assign(e, { src: "bài làm 6 tuần gần nhất (ít dữ liệu)" }) : null;
   }
   // Ước lượng hiện tại: ưu tiên điểm đề ETS full gần đây (≤ 45 ngày), nếu không thì mô hình đã hiệu chỉnh theo độ lệch ETS
@@ -191,12 +191,6 @@
     const base = modelEstimate();
     const E = window.Ets, last = E && E.latestFull();
     const r5 = (x) => Math.max(5, Math.min(495, Math.round(x / 5) * 5));
-    if (last && last.at > Date.now() - 45 * DAY) {
-      const d = new Date(last.at).toLocaleDateString("vi-VN");
-      if (base && base.n >= 30 && base.at == null && /^bài làm/.test(base.src) && !/ít dữ liệu/.test(base.src))
-        return { score: r5(0.7 * last.scaled + 0.3 * base.score), n: base.n, src: `đề ETS ${d} (70%) + bài làm (30%)`, ets: last.scaled };
-      return { score: last.scaled, n: 100, src: `đề ETS ngày ${d}`, ets: last.scaled };
-    }
     // đánh giá nhanh thích ứng (20 câu ETS) trong 21 ngày, mới hơn đề full: trộn 60% với bài làm
     const cat = (Store.data.placement || []).filter((x) => x.src === "ets-cat").slice(-1)[0];
     if (cat && cat.at > Date.now() - 21 * DAY && (!last || cat.at > last.at)) {
@@ -204,6 +198,12 @@
       if (base && base.n >= 30 && /^bài làm/.test(base.src) && !/ít dữ liệu/.test(base.src))
         return { score: r5(0.6 * cat.est + 0.4 * base.score), n: base.n, src: `đánh giá nhanh ${d} (60%) + bài làm (40%)` };
       return { score: cat.est, n: cat.n, src: `đánh giá nhanh ETS ngày ${d} (±${cat.pm || 50})` };
+    }
+    if (last && last.at > Date.now() - 45 * DAY) {
+      const d = new Date(last.at).toLocaleDateString("vi-VN");
+      if (base && base.n >= 30 && base.at == null && /^bài làm/.test(base.src) && !/ít dữ liệu/.test(base.src))
+        return { score: r5(0.7 * last.scaled + 0.3 * base.score), n: base.n, src: `đề ETS ${d} (70%) + bài làm (30%)`, ets: last.scaled };
+      return { score: last.scaled, n: 100, src: `đề ETS ngày ${d}`, ets: last.scaled };
     }
     const off = E && E.offset();
     if (base && off && /^bài làm/.test(base.src)) {

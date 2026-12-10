@@ -214,7 +214,7 @@
           </a>`);
         })}
       </section>
-      <h2>Tactics for Testing</h2>
+      ${raw(b.tests.length ? html`<h2>Tactics for Testing</h2>
       <section class="units">
         ${b.tests.map((t) => {
           const has = Content.hasTest(book, t.n), pr = has ? Content.unitProgress(book, "T" + t.n) : null;
@@ -223,7 +223,7 @@
           <div class="unit-body"><h3>Units ${t.units[0]}–${t.units[1]} ${raw(U.unitCefr(book, "T" + t.n))}</h3><p class="muted small">${t.tracks.length} track</p>
           ${raw(has ? bar(pr.done, pr.total, b.color) + html`<p class="small muted">Đúng ${pr.done}/${pr.total} câu</p>` : `<p class="small muted tag">Chỉ có audio</p>`)}</div></a>`);
         })}
-      </section>`;
+      </section>` : "")}`;
   };
 
   // Danh sách track (dùng cho unit chưa có bài tập và trang Testing)
@@ -305,7 +305,7 @@
 
       <div class="row2">
         <div class="card"><h3>📈 Listening ước lượng theo tuần ${raw(target ? html`<span class="muted small">· mục tiêu ${target}</span>` : "")}</h3>
-          <div class="chart score-chart">${raw(series.map((x) => `<div class="col" title="Tuần đến ${wk(x.end)}: ${x.score ?? "chưa đủ dữ liệu"}${x.placement ? " (kiểm tra đầu vào)" : ""}${x.ets ? " (điểm đề ETS)" : ""} · ${x.n} câu">
+          <div class="chart score-chart">${raw(series.map((x) => `<div class="col" title="Tuần đến ${wk(x.end)}: ${x.score ?? "chưa đủ dữ liệu"}${x.placement ? ` (${x.plSrc || "kiểm tra đầu vào"})` : ""}${x.ets ? " (điểm đề ETS)" : ""} · ${x.n} câu">
             ${x.score ? `<span class="${x.placement ? "alt" : x.ets ? "ets" : ""}" style="height:${(x.score / maxS) * 100}%"><i>${x.score}</i></span>` : ""}</div>`).join(""))}
             ${raw(target ? `<div class="target-line" style="bottom:${(target / maxS) * 100}%"></div>` : "")}</div>
           <div class="chart-x"><span>${wk(series[0].end)}</span><span>tuần này</span></div>
@@ -413,7 +413,9 @@
       <div class="card muted small">
         <h3>Phím tắt</h3>
         <p><kbd>Ctrl</kbd>+<kbd>Space</kbd> nghe lại đoạn · <kbd>Ctrl</kbd>+<kbd>.</kbd> phát/dừng · <kbd>Ctrl</kbd>+<kbd>←</kbd> lùi 3 giây ·
-        <kbd>Enter</kbd> kiểm tra câu chép chính tả · Ôn thẻ: <kbd>Space</kbd> lật thẻ, <kbd>1</kbd>–<kbd>4</kbd> chấm điểm.</p>
+        <kbd>Enter</kbd> kiểm tra / sang câu sau (chép chính tả, shadowing) · Chép chính tả: <kbd>Ctrl</kbd>+<kbd>↓</kbd> (hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) câu sau, <kbd>Ctrl</kbd>+<kbd>↑</kbd> câu trước ·
+        Shadowing: <kbd>←</kbd>/<kbd>→</kbd> câu trước/sau · Phản xạ Part 2: <kbd>A</kbd>/<kbd>B</kbd>/<kbd>C</kbd> · Ôn thẻ: <kbd>Space</kbd> lật thẻ, <kbd>1</kbd>–<kbd>4</kbd> chấm điểm.
+        Khi đang thi, các phím nghe lại / tua bị khoá.</p>
       </div>`;
     $("#a-change", el).onclick = () => {
       const o = $("#a-old", el).value, n1 = $("#a-new", el).value, n2 = $("#a-new2", el).value;
@@ -421,14 +423,15 @@
       try { Auth.changePassword(o, n1); U.toast("Đã đổi mật khẩu"); ["#a-old", "#a-new", "#a-new2"].forEach((x) => ($(x, el).value = "")); }
       catch (e) { U.toast(e.message); }
     };
-    $("#a-logout", el).onclick = () => { Auth.logout(); location.hash = "#/"; location.reload(); };
+    $("#a-logout", el).onclick = () => { if (confirm("Đăng xuất?")) { Auth.logout(); location.hash = "#/"; location.reload(); } };
     if (me.role === "admin") {
       $("#n-add", el).onclick = () => {
         try { Auth.addUser($("#n-id", el).value, $("#n-name", el).value, $("#n-role", el).value); U.toast("Đã thêm tài khoản"); route(); }
         catch (e) { U.toast(e.message); }
       };
       $$("[data-reset-pw]", el).forEach((b) => (b.onclick = () => {
-        if (!confirm(`Đặt lại mật khẩu của ${b.dataset.resetPw} về mặc định?`)) return;
+        const self = b.dataset.resetPw === me.id;
+        if (!confirm(`Đặt lại mật khẩu của ${b.dataset.resetPw} về mặc định?${self ? "\n\nĐây là tài khoản bạn đang dùng: bạn sẽ bị đăng xuất và phải đăng nhập lại bằng mật khẩu mặc định." : ""}`)) return;
         try { Auth.resetPassword(b.dataset.resetPw); U.toast("Đã đặt lại mật khẩu"); if (b.dataset.resetPw === me.id) location.reload(); }
         catch (e) { U.toast(e.message); }
       }));
@@ -486,7 +489,7 @@
       <button class="mini" id="logout-btn" title="Đăng xuất">⎋</button>`;
     $("#logout-btn").onclick = () => { if (confirm("Đăng xuất?")) { Auth.logout(); location.hash = "#/"; location.reload(); } };
     Player.mountBar();
-    if (!Content.books.length) { $("#view").innerHTML = `<div class="card error">Không tìm thấy app/data/manifest.js — chạy: python tools/build_manifest.py</div>`; return; }
+    if (!Content.books.length) { $("#view").innerHTML = `<div class="card error">Không tải được danh mục sách (thiếu file app/data/manifest.js). Hãy chép lại đầy đủ thư mục app/ của web.</div>`; return; }
     await Content.loadAll();
     route();
   });

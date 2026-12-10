@@ -243,7 +243,7 @@ input.type { width: min(420px, 100%); font-size: 1.15rem; text-align: center; ma
   main { padding: 12px 12px; }
   h1 { font-size: 1.45rem; margin: 6px 0; }
   .card { padding: 14px 12px; }
-  /* thanh trên: hàng 1 logo + tài khoản, hàng 2 menu 7 ô (biểu tượng + nhãn nhỏ) — thấy đủ mọi mục, không phải cuộn ngang */
+  /* thanh trên: hàng 1 logo + tài khoản, hàng 2 menu 5 ô (biểu tượng + nhãn nhỏ) — thấy đủ mọi mục, không phải cuộn ngang */
   .topbar { flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px 4px; }
   .logo span { display: none; }
   .userbox { margin-left: auto; }
@@ -329,6 +329,8 @@ label.chk { display: inline-flex !important; flex-direction: row !important; ali
 .gchunk .gvi { display: none; font-size: .78em; color: var(--mid); font-style: italic; line-height: 1.2; }
 .show-hints .gchunk .gvi { display: block; }
 .game-task input.blank::placeholder { font-style: italic; color: var(--mid); opacity: .9; }
+/* bật gợi ý: nghĩa tiếng Việt hiện đủ phía trên ô → ẩn chữ mờ trong ô để không lặp 2 lần */
+.show-hints input.blank::placeholder { color: transparent; }
 
 /* ---------- Tài khoản, đăng nhập, chọn sách ---------- */
 .userbox { margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; }

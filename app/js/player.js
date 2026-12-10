@@ -2,7 +2,8 @@
 // Phát cả track hoặc một đoạn [start, end] — tự dừng ở cuối đoạn.
 (function () {
   const audio = new Audio();
-  audio.preload = "auto";
+  // chỉ tải phần đầu file; khi phát/tua thì tải đúng đoạn cần nghe (khi đưa lên mạng không kéo cả file ETS 44 MB)
+  audio.preload = "metadata";
   let seg = null;     // {start, end}
   let cur = null;     // {trackId, file, label}
   let raf = 0;
@@ -104,6 +105,12 @@
 
   document.addEventListener("keydown", (e) => {
     if (!e.ctrlKey) return;
+    // đang thi (body.exam-mode): không cho nghe lại / tua / dừng bằng phím tắt — chỉ cho dừng nếu bài thi bật "Cho phép tạm dừng"
+    if (document.body.classList.contains("exam-mode")) {
+      if (["Space", "Period"].includes(e.code) || e.key === "ArrowLeft") e.preventDefault();
+      if (e.code === "Period" && document.body.classList.contains("exam-pause-ok")) P.toggle();
+      return;
+    }
     if (e.code === "Space") { e.preventDefault(); P.replay(); }
     else if (e.code === "Period") { e.preventDefault(); P.toggle(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); P.back(3); }
