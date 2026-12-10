@@ -1,300 +1,50 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
-  <title>Dictation_DienPV</title>
-  <link rel="stylesheet" href="App_dictation/style/style.css" type="text/css">
-  <link rel="stylesheet" href="App_dictation/style/style-video.css" type="text/css">
-  <link rel="icon" type="image/png" href="App_dictation/img/church.png"/>
-  <script src="App_dictation/js/control.js?v=1.4"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ListenPath · Luyện nghe tiếng Anh &amp; TOEIC</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+  <link rel="stylesheet" href="app/css/style.css">
 </head>
 <body>
-  <head></head>
-  <section>
-    <div id="left-container">
-      <div class="container">
-        <div class="video-container" id="video-container">
-          <div class="playback-animation" id="playback-animation">
-            <svg class="playback-icons">
-              <use class="hidden" href="#play-icon"></use>
-              <use href="#pause"></use>
-            </svg>
-          </div>
-    
-          <video controls class="video" id="video" preload="metadata" poster="App_dictation/img/poster__.jpg">
-            <source src="App_dictation/audio/We-wish-you-a-merry-christmas.mp3" type="video/mp4"></source>
-          </video>
-    
-          <div class="video-controls hidden" id="video-controls">
-            <div class="video-progress">
-              <progress id="progress-bar" value="0" min="0"></progress>
-              <input class="seek" id="seek" value="0" min="0" type="range" step="1">
-              <div id="repeat_a_b" style="position: absolute; top: 2px; width: 0%; height: 5px; background-color: aqua;"></div>
-              <div class="seek-tooltip" id="seek-tooltip">00:00</div>
-            </div>
-    
-            <div class="bottom-controls">
-              <div class="left-controls">
-                <button data-title="Play (k)" id="play">
-                  <svg class="playback-icons">
-                    <use href="#play-icon"></use>
-                    <use class="hidden" href="#pause"></use>
-                  </svg>
-                </button>
-    
-                <div class="volume-controls">
-                  <button data-title="Mute (m)" class="volume-button" id="volume-button">
-                    <svg>
-                      <use class="hidden" href="#volume-mute"></use>
-                      <use class="hidden" href="#volume-low"></use>
-                      <use href="#volume-high"></use>
-                    </svg>
-                  </button>
-    
-                  <input class="volume" id="volume" value="1"
-                  data-mute="0.5" type="range" max="1" min="0" step="0.01">
-                </div>
-    
-                <div class="time">
-                  <time id="time-elapsed">00:00:00</time>
-                  <span> / </span>
-                  <time id="duration">00:00:00</time>
-                </div>
-                <div style="margin-left: 10px; color: aqua;">
-                  <span id="idPlaybackRate">1x</time>
-                </div>
-                <div style="margin-left: 10px; color: white; cursor: pointer;" onclick="return setLoop(this);">
-                  Loop
-                </div>
-                <div id="id-mode" style="margin-left: 10px; color: white; cursor: pointer;" onclick="return changeMode(this);">
-                  Mode
-                </div>
-				<div id="id-switchkey" style="margin-left: 10px; color: white; cursor: pointer;" onclick="return switchKey(this);">
-                  Switch Key
-                </div>
-                <div id="id-rp-ab" style="margin-left: 10px; color: aqua;font-weight:bold; color: #d11c95;" >
-                  
-                </div>
-              </div>
-    
-              <div class="right-controls">
-                <button data-title="PIP (p)" class="pip-button" id="pip-button">
-                  <svg>
-                    <use href="#pip"></use>
-                  </svg>
-                </button>
-                <button data-title="Full screen (f)" class="fullscreen-button" id="fullscreen-button">
-                  <svg>
-                    <use href="#fullscreen"></use>
-                    <use href="#fullscreen-exit" class="hidden"></use>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>        
-      </div>
+  <header class="topbar">
+    <a class="logo" href="#/">🎧 ListenPath<span>luyện nghe &amp; TOEIC</span></a>
+    <nav class="nav">
+      <a href="#/"><i>🏠</i><span>Hôm nay</span></a>
+      <a href="#/books"><i>📚</i><span>Sách</span></a>
+      <a href="#/practice"><i>🎯</i><span>Luyện tập</span><span class="badge" id="nav-practice-badge" style="display:none"></span></a>
+      <a href="#/review"><i>🧠</i><span>Từ vựng</span><span class="badge" id="nav-review-badge" style="display:none"></span></a>
+      <a href="#/stats"><i>📊</i><span>Tiến độ</span></a>
+    </nav>
+    <div class="userbox" id="userbox"></div>
+  </header>
+  <main id="view"></main>
+  <footer id="player" class="player empty"></footer>
 
-      <div id="id-pdf" style="display: none;width: 100%; max-width: 800px;margin:0 auto;">
-        <object id="id-pdf-ob" data="App_dictation/pdf/WeWishYouAMerry.pdf" type="application/pdf" width="100%" height="505px">
-          <p>Unable to display PDF file.</p>
-        </object>
-      </div>     
-
-    <p id="id_audio_name" style="width: 100%; max-width: 800px; color: rgb(255, 145, 0); font-weight: bold; font-size: 18px; padding-top: 5px; margin: 0 auto; margin-bottom: -10px;">We wish you a merry christmas</p>
-    <div class="uploadOuter" id="uploadOuter" style = "margin-top: -46px">
-        <span class="dragBox" >
-          <span id="upload_content">Click or (Drag and Drop) to Open</span>
-          <input type="file" onChange="dragNdrop(event)"  ondragover="drag()" ondrop="drop()" id="uploadFile" multiple accept="audio/*,video/*,.pdf" />
-        </span>
-        </div>
-    </div>
-    <div id="right-container">
-      <textarea id="text_editor" name="text_editor" placeholder = "User's guide:&#10;- Ctr + Space: Play/Pause&#10;- Ctr + ->: Seeking right 3s&#10;- Ctr + Shift + ->: Seeking right 6s&#10;- Ctr + <-: Seeking left 3s&#10;- Ctr + Shift + <-: Seeking left 6s&#10&#10;- Ctr + Q: Hide/Show (Audio/Pdf)&#10;- Ctr + M: Switch to Show Audio->Pdf/Pdf->Audio&#10&#10;- Ctr + [: Begin time Repeat A-B&#10;- Ctr + ]: End time Repeat A-B&#10;- Ctr + \: Cancel repeat A-B&#10&#10;- Ctrl + ArrowUp: Increase speed by 0.25x&#10;- Ctrl + ArrowDown: Decrease speed by 0.25x&#10;- Ctrl + Shift + ArrowDown: Reset speed = 1x" spellcheck="true"></textarea>
-      <p id="dpv_time" style="color: rgb(255, 145, 0); font-weight:bold; font-size: 15px;"></p>
-    </div>
-  </section>
-  <div id="id-hidden-tricky" style="display: none;text-align: center;">
-    <p id="dpv_time2" style="color: rgb(255, 145, 0); font-weight:bold; font-size: 13px;
-    /*width: 100%; max-width: 800px;margin: 0 auto;*/
-    "></p>
-    <img src="img/trick.JPG" width="80%">
-  </div>
-  <footer></footer>
-  
-  <svg style="display: none">
-    <defs>
-      <symbol id="pause" viewBox="0 0 24 24">
-        <path d="M14.016 5.016h3.984v13.969h-3.984v-13.969zM6 18.984v-13.969h3.984v13.969h-3.984z"></path>
-      </symbol>
-
-      <symbol id="play-icon" viewBox="0 0 24 24">
-        <path d="M8.016 5.016l10.969 6.984-10.969 6.984v-13.969z"></path>
-      </symbol>
-
-      <symbol id="volume-high" viewBox="0 0 24 24">
-      <path d="M14.016 3.234q3.047 0.656 5.016 3.117t1.969 5.648-1.969 5.648-5.016 3.117v-2.063q2.203-0.656 3.586-2.484t1.383-4.219-1.383-4.219-3.586-2.484v-2.063zM16.5 12q0 2.813-2.484 4.031v-8.063q1.031 0.516 1.758 1.688t0.727 2.344zM3 9h3.984l5.016-5.016v16.031l-5.016-5.016h-3.984v-6z"></path>
-      </symbol>
-
-      <symbol id="volume-low" viewBox="0 0 24 24">
-      <path d="M5.016 9h3.984l5.016-5.016v16.031l-5.016-5.016h-3.984v-6zM18.516 12q0 2.766-2.531 4.031v-8.063q1.031 0.516 1.781 1.711t0.75 2.32z"></path>
-      </symbol>
-
-      <symbol id="volume-mute" viewBox="0 0 24 24">
-      <path d="M12 3.984v4.219l-2.109-2.109zM4.266 3l16.734 16.734-1.266 1.266-2.063-2.063q-1.547 1.313-3.656 1.828v-2.063q1.172-0.328 2.25-1.172l-4.266-4.266v6.75l-5.016-5.016h-3.984v-6h4.734l-4.734-4.734zM18.984 12q0-2.391-1.383-4.219t-3.586-2.484v-2.063q3.047 0.656 5.016 3.117t1.969 5.648q0 2.203-1.031 4.172l-1.5-1.547q0.516-1.266 0.516-2.625zM16.5 12q0 0.422-0.047 0.609l-2.438-2.438v-2.203q1.031 0.516 1.758 1.688t0.727 2.344z"></path>
-      </symbol>
-
-      <symbol id="fullscreen" viewBox="0 0 24 24">
-      <path d="M14.016 5.016h4.969v4.969h-1.969v-3h-3v-1.969zM17.016 17.016v-3h1.969v4.969h-4.969v-1.969h3zM5.016 9.984v-4.969h4.969v1.969h-3v3h-1.969zM6.984 14.016v3h3v1.969h-4.969v-4.969h1.969z"></path>
-      </symbol>
-
-      <symbol id="fullscreen-exit" viewBox="0 0 24 24">
-      <path d="M15.984 8.016h3v1.969h-4.969v-4.969h1.969v3zM14.016 18.984v-4.969h4.969v1.969h-3v3h-1.969zM8.016 8.016v-3h1.969v4.969h-4.969v-1.969h3zM5.016 15.984v-1.969h4.969v4.969h-1.969v-3h-3z"></path>
-      </symbol>
-
-      <symbol id="pip" viewBox="0 0 24 24">
-      <path d="M21 19.031v-14.063h-18v14.063h18zM23.016 18.984q0 0.797-0.609 1.406t-1.406 0.609h-18q-0.797 0-1.406-0.609t-0.609-1.406v-14.016q0-0.797 0.609-1.383t1.406-0.586h18q0.797 0 1.406 0.586t0.609 1.383v14.016zM18.984 11.016v6h-7.969v-6h7.969z"></path>
-      </symbol>
-    </defs>
-  </svg>
-
-  <div style="position: fixed;right: 0px;top: 10px;">
-    <div class="list_song" onclick="menuClick(this)">
-        <div class="bar1"></div>
-        <div class="bar2"></div>
-        <div class="bar3"></div>
-    </div>
-    <!-- <div style="clear: both;"></div> -->
-    <div class="vertical-menu hide" id="id-list-song" style="float: left;">
-      <a href="#" class="active" style="text-align: center;font-weight:bold;" onclick="document.getElementById('id-add-song').classList.toggle('hide');">
-        Click to Add audio/video/pdf
-      </a>
-      <input type="file" id="id-add-song" class="hide" onchange ="dragNdropAdd(event)" style="width: 100%;;background-color: #301da1; color: aquamarine;" multiple accept="audio/*,video/*,.pdf" />
-      <div id="list-item-song">
-      </div>
-    </div>
-</div>
-
-
-  <!-- Cửa sổ pop-up -->
-<div id="idpv_popup">
-    <div id="popup-content" style="width:50%">
-        <span id="close-btn" onclick="document.getElementById('idpv_popup').style.display = 'none';">X</span>
-        <h2>Hướng dẫn sử dụng tính năng</h2>
-        <p><b>Space</b> Play/Pause; <b>c</b> Restart audio</p>
-		<p><b>ArrowLeft</b> Seeking left 3s; <b>clt+ArrowLeft</b> Seeking left 6s</p>
-		<p><b>ArrowRight</b> Seeking right 3s; <b>clt+ArrowRight</b> Seeking right 6s</p>
-		<p><b>ArrowUp</b> Increase speed by 0.25x; <b>ArrowDown</b> Decrease speed by 0.25x; <b>z</b> reset speed = 1x</p>
-		<p><b>[</b> Begin time Repeat A-B</p>
-		<p><b>]</b> End time Repeat A-B</p>
-		<p><b>\</b> Cancel repeat A-B</p>
-    </div>
-</div>
-
-  <a style="position: fixed;right: 20px;bottom: 80px;" href="#" onclick="document.getElementById('idpv_popup').style.display = 'block'"><b>User guide<b></a>
-  <a style="position: fixed;right: 20px;bottom: 40px;" href="https://github.com/dienpv1302/dienpv1302.github.io/archive/refs/heads/main.zip">Addon chrome</a>
+  <!-- Dữ liệu (sinh bởi tools/build_manifest.py). Nội dung từng unit nạp động từ app/data/books/ -->
+  <script src="app/data/manifest.js"></script>
+  <script src="app/data/toeic_map.js"></script>
+  <script src="app/data/levels.js"></script>
+  <script src="app/data/secrets.js"></script>
+  <script src="app/data/ets/index.js"></script>
+  <script src="app/js/util.js"></script>
+  <script src="app/js/auth.js"></script>
+  <script src="app/js/store.js"></script>
+  <script src="app/js/content.js"></script>
+  <script src="app/js/player.js"></script>
+  <script src="app/js/srs.js"></script>
+  <script src="app/js/insight.js"></script>
+  <script src="app/js/app.js"></script>
+  <script src="app/js/plan.js"></script>
+  <script src="app/js/shadow.js"></script>
+  <script src="app/js/lesson.js"></script>
+  <script src="app/js/review.js"></script>
+  <script src="app/js/practice.js"></script>
+  <script src="app/js/guide.js"></script>
+  <script src="app/js/ets.js"></script>
+  <script src="app/js/reading.js"></script>
+  <script src="app/js/ability.js"></script>
+  <script src="app/js/teacher.js"></script>
 </body>
 </html>
-
-<script src="App_dictation/js/video.js"></script>
-<script type="text/javascript">
-  var enableHiddenVideoControl = 0;
-</script>
-
-<style>
-  .list_song {
-    display: inline-block;
-    cursor: pointer;
-    float: right;
-   margin-right: 16px;
-  }
-  
-  .bar1, .bar2, .bar3 {
-    width: 35px;
-    height: 5px;
-    background-color: #333;
-    margin: 6px 0;
-    transition: 0.4s;
-  }
-  
-  .change .bar1 {
-    transform: translate(0, 11px) rotate(-45deg);
-  }
-  
-  .change .bar2 {opacity: 0;}
-  
-  .change .bar3 {
-    transform: translate(0, -11px) rotate(45deg);
-  }
-</style>
-<script>
-  function menuClick(x) {
-    x.classList.toggle("change");
-    document.getElementById('id-list-song').classList.toggle("hide");
-  }
-</script>
-
-<style>
-  .vertical-menu {
-    max-width: 350px;
-    min-width: 252.67px;
-    height: 500px;
-    overflow-y: auto;
-  }
-  
-  .vertical-menu a {
-    background-color: #eee;
-    color: black;
-    display: block;
-    padding: 12px;
-    text-decoration: none;
-  }
-  
-  .vertical-menu a:hover {
-    background-color: #ccc;
-  }
-  
-  .vertical-menu a.active {
-    background-color: #d11c95;
-    color: white;
-  }
-  
-  .vertical-menu a.sel {
-    background-color: aquamarine;
-    font-weight: bold;
-    color: darkmagenta;
-  }
-  
-  .hide{
-      display: none;
-  }
-  </style>
-  
-  <style>
-        /* Kiểu dáng cửa sổ pop-up */
-        #idpv_popup {
-            display: none;
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            padding: 20px;
-            background-color: #fff;
-            border: 1px solid #ccc;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            z-index: 9999;
-			width: 50%;
-        }
-
-        /* Tối đa hóa kích thước cho nội dung hướng dẫn */
-        #popup-content {
-            max-width: 400px;
-        }
-
-        /* Nút đóng */
-        #close-btn {
-            cursor: pointer;
-            position: absolute;
-            top: 10px;
-            right: 10px;
-        }
-    </style>
