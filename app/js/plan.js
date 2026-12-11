@@ -220,7 +220,7 @@
       const np = read();
       if (!np.days.length) return U.toast("Chọn ít nhất 1 ngày học trong tuần");
       if (!np.filter && !np.books.length && !np.toeic) return U.toast("Chọn ít nhất 1 cuốn sách");
-      if (np.filter && toL(np.score, np.scoreType) == null) return U.toast("Nhập điểm hiện tại (hoặc làm bài kiểm tra đầu vào) để lọc bài theo trình độ");
+      if (np.filter && toL(np.score, np.scoreType) == null) return U.toast("Nhập điểm hiện tại (hoặc làm Đánh giá nhanh) để lọc bài theo trình độ");
       if (np.minutes - np.srsMin < 15) return U.toast("Thời gian học (trừ ôn thẻ) nên từ 15 phút trở lên");
       Object.assign(st(), generate(np)); Store.save();
       U.toast("Đã tạo lộ trình");
@@ -274,7 +274,7 @@
           <label>Mục tiêu <input type="number" id="lv-target" min="0" max="990" step="5" value="${lvState.target}" placeholder="vd: 550"></label>
         </div>
         <p class="small">${raw(pl ? html`${pl.src === "ets-cat" ? "Đánh giá nhanh gần nhất" : args && args.fromPlacement === "ets" ? "Đề ETS gần nhất" : "Kiểm tra đầu vào gần nhất"}: <b>Listening ≈ ${pl.est}</b> (${new Date(pl.at).toLocaleDateString("vi-VN")}) <button class="mini" id="lv-use-pl">Dùng điểm này</button> · ` : "")}
-          <a href="#/placement">${pl ? "Làm lại bài kiểm tra đầu vào" : "Chưa biết điểm? Làm bài kiểm tra đầu vào (~15 phút)"} ›</a></p>
+          <a href="#/ability/check">${pl ? "Làm lại Đánh giá nhanh" : "Chưa biết điểm? Làm Đánh giá nhanh 20 câu (~12 phút)"} ›</a></p>
         <label class="chk"><input type="checkbox" id="lv-filter" ${raw(lvState.filter ? "checked" : "")}> <b>Lọc bài theo trình độ</b> (bỏ chọn = học tất cả các bài của sách đã chọn)</label>
         ${raw(lvState.filter ? html`
           ${raw(pr ? html`<p class="lv-profile">Listening ≈ <b>${L}</b>${raw(Lt ? html` → mục tiêu <b>${Lt}</b> (cần +${Math.max(0, Lt - L)})` : "")} · cấu hình mặc định: <b>${pr.name}</b><br><span class="muted small">${pr.note}</span></p>`

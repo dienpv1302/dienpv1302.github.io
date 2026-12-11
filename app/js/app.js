@@ -45,7 +45,7 @@
   const SUBNAV = [
     [["#/review", "🧠 Thẻ từ vựng"], ["#/relisten", "📒 Sổ lỗi sai & bài cũ"]],
     [["#/ets", "🏆 Đề ETS"], ["#/ability", "🧭 Năng lực"]],
-    [["#/stats", "📊 Thống kê"], ["#/plan", "📅 Lộ trình"], ["#/teacher", "👩‍🏫 Cô giáo"], ["#/ai", "🤖 Gia sư AI"]],
+    [["#/stats", "📊 Thống kê"], ["#/plan", "📅 Lộ trình"], ["#/teacher", "👩‍🏫 Cô giáo & AI"]],
   ];
   async function route() {
     const path = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -119,52 +119,31 @@
     const last = Store.data.lastUnit;
     Insight.index();
     const est = Insight.currentEstimate();
-    const dueRel = Insight.relistenDue().length, dueRet = Insight.retentionDue().length;
-    const nextCard = window.Ability ? await Ability.cardHtml().catch(() => "") : "";
     const teacherCard = window.Teacher ? await Teacher.homeCard().catch(() => "") : "";
     const isNew = !(Store.data.log || []).length && !last;
     const dn = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][new Date().getDay()];
-    const contCard = last ? html`<a class="card action continue" href="#/book/${last.book}/unit/${last.n}">
-          <h3>▶ Học tiếp: ${Content.book(last.book).title} · ${Content.unitWord(last.book)} ${last.n}</h3><p>${Content.book(last.book).units[last.n - 1].title} — mở lại đúng chỗ đang học dở.</p></a>`
-      : html`<a class="card action continue" href="#/book/basic/unit/1"><h3>▶ Bắt đầu học: Basic · Unit 1</h3><p>Hoặc làm Đánh giá nhanh / tạo Lộ trình để được xếp bài vừa sức.</p></a>`;
+    const hasPlan = !!(Store.data.plan && Store.data.plan.sessions);
+    // "▶ Học tiếp": có lộ trình → buổi hôm nay của lộ trình; chưa có → unit đang học dở
+    const contCard = hasPlan && window.Plan ? Plan.homeCard()
+      : last ? html`<a class="card action continue" href="#/book/${last.book}/unit/${last.n}">
+          <h3>▶ Học tiếp: ${Content.book(last.book).title} · ${Content.unitWord(last.book)} ${last.n}</h3><p>${Content.book(last.book).units[last.n - 1].title} — mở lại đúng chỗ đang học dở. <span class="muted small">Chưa có lộ trình — muốn được xếp lịch từng buổi: tạo <u>📅 Lộ trình</u> ở Tiến độ.</span></p></a>`
+      : html`<a class="card action continue" href="#/book/basic/unit/1"><h3>▶ Bắt đầu học: Basic · Unit 1</h3><p>Chưa có lộ trình — làm Đánh giá nhanh hoặc tạo <u>📅 Lộ trình</u> (Tiến độ › Lộ trình) để được xếp bài vừa sức.</p></a>`;
     el.innerHTML = html`
       <section class="hero">
         <div>
           ${raw(isNew ? html`<h1>ListenPath</h1>
           <p class="tagline">Lộ trình luyện nghe tiếng Anh &amp; TOEIC</p>
-          <p class="muted">Học theo bộ Tactics for Listening (Basic · Developing · Expanding) và sách từ vựng TOEIC — nghe, làm bài, chép chính tả, shadowing và ôn từ vựng ngắt quãng. Mọi tiến độ lưu trên máy này.</p>`
+          <p class="muted">Học theo bộ Tactics for Listening (Basic · Developing · Expanding), sách từ vựng TOEIC và đề ETS — nghe, làm bài, chép chính tả, shadowing và ôn từ vựng ngắt quãng. Mọi tiến độ lưu trên máy này.</p>`
           : html`<div class="home-head"><h1>Hôm nay</h1><span class="muted">${dn}, ${new Date().toLocaleDateString("vi-VN")}</span></div>`)}
         </div>
         <div class="today">
           <div class="stat"><b>${streak()}</b><span>ngày liên tiếp</span></div>
           <div class="stat"><b>${Math.round((today.sec || 0) / 60)}</b><span>phút hôm nay</span></div>
-          <div class="stat"><b>${today.quizOk}/${today.quiz}</b><span>câu đúng</span></div>
-          <div class="stat"><b>${today.dict}</b><span>câu chép</span></div>
-          <div class="stat"><b>${today.shadow || 0}</b><span>câu shadowing</span></div>
           <div class="stat"><b>${est ? est.score : "—"}</b><span>Listening ước lượng</span></div>
         </div>
       </section>
       ${raw(teacherCard)}
-      ${raw(contCard)}
-      ${raw(window.Plan ? Plan.homeCard() : "")}
-      ${raw(nextCard)}
-      ${raw(dueRel + dueRet ? html`<a class="card action" href="#/relisten"><h3>📒 Sổ lỗi sai: ${dueRel + dueRet} mục cần ôn hôm nay</h3><p class="muted small">Câu từng làm sai, câu chép chính tả chưa tốt và bài cũ cần kiểm tra lại độ nhớ — khoảng ${Math.max(3, Math.round((dueRel + dueRet * 4) * 0.7))} phút.</p></a>`
-        : "")}
-      <section class="row2">
-        <a class="card action" href="#/review">
-          <h3>🧠 Ôn từ vựng</h3>
-          <p>${st.due + st.learning} thẻ đến hạn · ${st.newToday} thẻ mới hôm nay</p>
-          <p class="muted small">${st.total} thẻ đã học · ${st.mature} thẻ đã nhớ lâu (≥ 21 ngày)</p>
-        </a>
-        <a class="card action" href="#/ets"><h3>🏆 Luyện đề</h3><p>Đề ETS 2023 · 2024 (thi, luyện từng Part) · luyện theo năng lực</p></a>
-      </section>
-      <a class="card action" href="${last ? `#/guide/${last.book}/${last.n}` : "#/guide"}"><h3>💡 Cách học 1 unit hiệu quả</h3>
-        <p class="muted small">8 bước, khoảng 60 phút: nghe như đi thi → xem lời thoại → chép chính tả → shadowing → ôn lại đúng lúc.</p></a>
-      ${raw(window.Ets && Ets.IDX.tests.length ? (() => { const l = Ets.latestFull(), nT = Ets.IDX.tests.filter((t) => t.timed).length;
-        return html`<a class="card action" href="#/ets"><h3>🏆 Đề ETS 2023 · 2024</h3>
-          <p class="muted small">${Ets.IDX.tests.length} đề Listening${window.EtsR && EtsR.IDX ? ` + ${EtsR.IDX.length} đề Reading` : ""} — thi như thật, điểm quy đổi, xem lại từng câu, luyện theo Part. ${l ? `Lần gần nhất: ${l.scaled} điểm.` : "Chưa thi đề nào."}</p></a>`; })() : "")}
-      <a class="card action" href="#/books"><h3>📚 Sách</h3>
-        <p>${Content.books.map((b) => b.title).join(" · ")} — chọn sách, unit/chuyên đề để học.</p></a>`;
+      ${raw(contCard)}`;
     if (window.Plan) Plan.bindHome(el);
   };
 
@@ -288,10 +267,6 @@
         <div class="stat"><b>${streak()}</b><span>ngày liên tiếp</span></div>
         <div class="stat"><b>${Math.round(tot.sec / 3600 * 10) / 10}</b><span>giờ học</span></div>
         <div class="stat"><b>${firstAll == null ? "—" : Math.round(firstAll * 100) + "%"}</b><span>đúng lần đầu (${allItems.length} câu)</span></div>
-        <div class="stat"><b>${plays[1] ? (plays[0] / plays[1]).toFixed(1) : "—"}</b><span>lần nghe / câu chép</span></div>
-        <div class="stat"><b>${tot.dict}</b><span>câu chép chính tả</span></div>
-        <div class="stat"><b>${tot.sh}</b><span>lượt shadowing</span></div>
-        <div class="stat"><b>${tot.rev}</b><span>lượt ôn thẻ</span></div>
       </section>
 
       <div class="card report" id="weekly">
@@ -318,13 +293,15 @@
             ${x.score ? `<span class="${x.placement ? "alt" : x.ets ? "ets" : ""}" style="height:${(x.score / maxS) * 100}%"><i>${x.score}</i></span>` : ""}</div>`).join(""))}
             ${raw(target ? `<div class="target-line" style="bottom:${(target / maxS) * 100}%"></div>` : "")}</div>
           <div class="chart-x"><span>${wk(series[0].end)}</span><span>tuần này</span></div>
-          <p class="muted small">${est ? `Hiện tại ≈ ${est.score} (${est.src}).` : ""} Ước lượng thô từ câu làm lần đầu trong 6 tuần (mô hình có tính xác suất đoán, sách khó hơn được tính nặng hơn) — không phải điểm ETS; cột xanh = điểm đề ETS thật (quy đổi). ${raw(etsLast ? html`Đề ETS gần nhất: <b>${etsLast.scaled}</b> (${new Date(etsLast.at).toLocaleDateString("vi-VN")}).` : "")} <a href="#/ets">Đề ETS</a> · <a href="#/placement">Kiểm tra đầu vào</a></p></div>
+          <p class="muted small">${est ? `Hiện tại ≈ ${est.score} (${est.src}).` : ""} Ước lượng thô từ câu làm lần đầu trong 6 tuần (mô hình có tính xác suất đoán, sách khó hơn được tính nặng hơn) — không phải điểm ETS; cột xanh = điểm đề ETS thật (quy đổi). ${raw(etsLast ? html`Đề ETS gần nhất: <b>${etsLast.scaled}</b> (${new Date(etsLast.at).toLocaleDateString("vi-VN")}).` : "")} <a href="#/ets">Đề ETS</a> · <a href="#/ability/check">Đánh giá nhanh</a></p></div>
         <div class="card"><h3>📅 Lịch học 16 tuần</h3>
           <div class="heatmap">${raw(heat.map(([k, m, fut]) => `<span class="h${fut ? " fut" : " l" + lvl(m)}" title="${k}: ${m} phút"></span>`).join(""))}</div>
           <p class="muted small">Ô đậm = học nhiều phút hơn (0 · &lt;15 · &lt;30 · &lt;60 · ≥60 phút).</p></div>
       </div>
       ${raw(abilityCard)}
 
+      <details class="st-more"><summary class="card"><h3>🔎 Phân tích chi tiết <span class="muted small">dạng câu · Part · lỗi chép chính tả · tốc độ nghe · ghi nhớ — bấm để mở</span></h3></summary>
+      <p class="muted small">Tổng cộng: ${tot.dict} câu chép chính tả${plays[1] ? ` (trung bình ${(plays[0] / plays[1]).toFixed(1)} lần nghe/câu)` : ""} · ${tot.sh} lượt shadowing · ${tot.rev} lượt ôn thẻ.</p>
       <div class="row2">
         <div class="card"><h3>Độ chính xác theo dạng câu hỏi <span class="muted small">lần làm đầu</span></h3>
           ${raw(Object.keys(types).length ? grp(types, Insight.QTYPE) : `<p class="muted">Chưa có dữ liệu.</p>`)}</div>
@@ -336,38 +313,23 @@
       <div class="row2">
         <div class="card"><h3>Loại lỗi khi chép chính tả <span class="muted small">${errTot} từ sai / ${S.errTok || 0} từ</span></h3>
           ${raw(errTot ? Object.entries(S.errs).sort((a, b) => b[1] - a[1]).map(([k, n]) => html`<div class="skill"><span>${Insight.ERR[k] || k}</span>${raw(bar(n, errTot, "var(--bad)"))}<span class="muted small">${pct(n, errTot)}%</span></div>`).join("")
-            : `<p class="muted">Chưa có dữ liệu — làm tab Chép chính tả.</p>`)}</div>
+            : `<p class="muted">Chưa có dữ liệu — làm tab Chép chính tả.</p>`)}
+          ${raw(missed.length ? `<h4>Từ hay nghe sai</h4><div class="chips">${missed.map(([w, c]) => html`<span class="chip" data-say="${w}">${w} <b>${c}</b></span>`).join("")}</div><p class="muted small">Bấm để nghe phát âm.</p>` : "")}</div>
         <div class="card"><h3>Tốc độ nghe hiểu</h3>
           ${raw(sp.buckets.map((x) => html`<div class="skill"><span>${x.label} từ/phút</span>${raw(x.n ? bar(Math.round(x.avg * 100), 100, x.avg >= 0.8 ? "var(--good)" : "") : `<div class="bar"></div>`)}<span class="muted small">${x.n ? Math.round(x.avg * 100) + "% · " + x.n : "—"}</span></div>`).join(""))}
           <p class="small">${raw(sp.max ? html`Bạn chép đúng ≥ 80% ở tốc độ tới <b>${sp.max.label} từ/phút</b>.` : "Chưa đủ dữ liệu (cần ≥ 5 câu mỗi mức, chép đúng ≥ 80% lần đầu).")}
             <span class="muted">Đề TOEIC thật khoảng 150–180 từ/phút.</span></p></div>
       </div>
 
-      <div class="row2">
         <div class="card"><h3>Ghi nhớ</h3>
           <div class="skill"><span>Sổ lỗi sai</span><span>${relAll.filter((m) => !m.done).length} đang ôn · ${relAll.filter((m) => m.done).length} đã thuộc · ${Insight.relistenDue().length} đến hạn</span></div>
           <div class="skill"><span>Độ nhớ sau 7 ngày</span><span>${rs.r7.n ? `${Math.round(rs.r7.avg * 100)}% (lúc học ${Math.round(rs.r7.base * 100)}%, ${rs.r7.n} bài)` : "—"}</span></div>
           <div class="skill"><span>Độ nhớ sau 30 ngày</span><span>${rs.r30.n ? `${Math.round(rs.r30.avg * 100)}% (${rs.r30.n} bài)` : "—"}</span></div>
           <div class="skill"><span>Thẻ từ vựng nhớ khi ôn</span><span>${sr.rate == null ? "—" : Math.round(sr.rate * 100) + "%"} · ${sr.total} thẻ · ${sr.mature} thẻ nhớ lâu</span></div>
           <p class="muted small"><a href="#/relisten">Mở Sổ lỗi sai ›</a></p></div>
-        <div class="card"><h3>Thi thử gần đây</h3>
-          ${raw(S.exams.length ? S.exams.slice(-8).reverse().map((e) => { const b = Content.book(e.book); return html`<div class="skill"><span>${b ? b.title : e.book} · ${String(e.key)[0] === "T" ? "Testing " + String(e.key).slice(1) : Content.unitWord(e.book) + " " + e.key}</span>${raw(bar(e.ok, e.total))}<span class="muted small">${e.ok}/${e.total} · ${new Date(e.at).toLocaleDateString("vi-VN")}</span></div>`; }).join("")
-            : `<p class="muted">Chưa thi thử. Mở bài Testing hoặc chuyên đề TOEIC rồi bấm ⏱ Thi thử.</p>`)}</div>
-      </div>
-
-      <div class="row2">
-        <div class="card"><h3>Thời gian học 30 ngày (phút)</h3>
-          <div class="chart">${days.map((k) => { const m = (S.days[k]?.sec || 0) / 60; return raw(`<div class="col" title="${k}: ${Math.round(m)} phút"><span style="height:${(m / maxMin) * 100}%"></span></div>`); })}</div>
-          <div class="chart-x"><span>${days[0].slice(5)}</span><span>hôm nay</span></div></div>
-        <div class="card"><h3>Thẻ đến hạn 14 ngày tới</h3>
-          <div class="chart">${fc.map((n, i) => raw(`<div class="col" title="+${i} ngày: ${n} thẻ"><span class="alt" style="height:${(n / maxF) * 100}%"></span></div>`))}</div>
-          <div class="chart-x"><span>hôm nay</span><span>+13</span></div></div>
-      </div>
-      <div class="card"><h3>Từ hay nghe sai khi chép chính tả</h3>
-        ${missed.length ? raw(`<div class="chips">${missed.map(([w, c]) => html`<span class="chip" data-say="${w}">${w} <b>${c}</b></span>`).join("")}</div><p class="muted small">Bấm để nghe phát âm.</p>`)
-          : raw(`<p class="muted">Chưa có dữ liệu.</p>`)}</div>`;
+      </details>`;
     $$("[data-say]", el).forEach((c) => (c.onclick = () => Player.speak(c.dataset.say)));
-    void items4; void signed;
+    void items4; void signed; void days; void maxMin; void fc; void maxF;
   };
 
   // ---------------- Cài đặt ----------------

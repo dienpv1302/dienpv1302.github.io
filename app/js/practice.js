@@ -1,4 +1,4 @@
-// Ôn tập › Sổ lỗi sai + ôn bài cũ (độ nhớ 7/30 ngày); kiểm tra đầu vào (ước lượng điểm, mở từ Lộ trình / Năng lực),
+// Ôn tập › Sổ lỗi sai + ôn bài cũ (độ nhớ 7/30 ngày); #/placement cũ → Đánh giá nhanh (#/ability/check),
 // Thi thử tính giờ bài Testing / chuyên đề TOEIC (nghe liên tục, không xem lời, không nghe lại; mở từ trang bài).
 // (Phản xạ Part 2 đã bỏ 2026-12-11: trùng với luyện Part 2 đề ETS — câu thật, phương án A/B/C bằng audio.)
 (function () {
@@ -69,85 +69,8 @@
   // Trang tổng hợp "Luyện tập" cũ đã gộp vào menu Ôn tập / Luyện đề (2026-12-11): đường dẫn cũ chuyển sang Sổ lỗi sai.
   Views.practice = async () => { location.replace("#/relisten"); };
 
-  // =====================================================================
-  // Kiểm tra đầu vào
-  // =====================================================================
-  const PLACE = [["basic", 4], ["developing", 4], ["expanding", 4], ["toeic", 2]];
-  const LEVEL_NAME = { basic: "Basic", developing: "Developing", expanding: "Expanding", toeic: "TOEIC" };
-  function clipsOf(book) {
-    const b = Content.book(book); if (!b) return [];
-    const units = b.kind === "topics" ? b.units.map((u) => Content.get(book, u.n)) : b.tests.map((t) => Content.getTest(book, t.n));
-    const clips = [];
-    for (const u of units.filter(Boolean)) for (const s of u.sections) {
-      if (!s.track || !s.tasks || !s.script) continue;
-      if (b.kind === "topics" && !/TOEIC Part/.test((s.skills || []).join(" "))) continue;
-      const by = {};
-      for (const t of s.tasks) for (const q of t.q) if (!q.example && (q.type === "choice" || q.type === "tf")) (by[q.item] = by[q.item] || []).push(q);
-      for (const qs of Object.values(by)) { const sg = segOf(qs[0]); if (sg && sg.end - sg.start < 120) clips.push({ book, qs: qs.slice(0, 3), seg: sg }); }
-    }
-    return clips;
-  }
-  Views.placement = async (p, el) => {
-    await Content.loadAll(); Insight.index();
-    const token = ++RUN;
-    const clips = PLACE.flatMap(([bk, k]) => U.shuffle(clipsOf(bk)).slice(0, k));
-    const res = []; // {q, ok}
-    let i = -1, left = 2;
-    const intro = () => {
-      el.innerHTML = html`<h1>📏 Kiểm tra đầu vào</h1>
-        <div class="card"><p>${clips.length} đoạn nghe từ dễ đến khó (Basic → Developing → Expanding → TOEIC), ${clips.reduce((a, c) => a + c.qs.length, 0)} câu hỏi, khoảng 15 phút.</p>
-        <ul class="small"><li>Mỗi đoạn được nghe tối đa <b>2 lần</b>. Đọc câu hỏi trước khi nghe.</li>
-          <li>Không biết thì chọn đáp án bạn đoán — app đã tính xác suất đoán trúng.</li>
-          <li>Kết quả là <b>ước lượng thô</b> điểm TOEIC Listening (không phải điểm ETS) để chọn cấu hình lộ trình.</li></ul>
-        <button class="btn big" id="pl-go">Bắt đầu</button></div>`;
-      $("#pl-go", el).onclick = () => next();
-    };
-    const next = () => {
-      i++; left = 2;
-      if (i >= clips.length) return finish();
-      const c = clips[i];
-      el.innerHTML = html`<h1>📏 Kiểm tra đầu vào <span class="muted small">đoạn ${i + 1}/${clips.length} · mức ${LEVEL_NAME[c.book]}</span></h1>
-        <div class="progress"><span style="width:${(i / clips.length) * 100}%"></span></div>
-        <div class="card">
-          <button class="btn" id="pl-play">▶ Nghe <span id="pl-left"></span></button>
-          ${raw(c.qs.map((q, k) => qBlock(q, "p" + k, k === 0 || q._task !== c.qs[k - 1]._task)).join(""))}
-          <div class="task-foot"><button class="btn" id="pl-next">${i === clips.length - 1 ? "Xem kết quả" : "Tiếp ›"}</button></div></div>`;
-      const upd = () => { $("#pl-left", el).textContent = `(còn ${left} lượt)`; $("#pl-play", el).disabled = left <= 0; };
-      const play = () => { if (left <= 0) return; left--; upd(); playWait(c.seg.track, c.seg.start, c.seg.end, "Kiểm tra đầu vào", token); };
-      $("#pl-play", el).onclick = play; upd(); play();
-      let warned = false;
-      $("#pl-next", el).onclick = () => {
-        const blank = c.qs.filter((q, k) => !answered(q, $(`[data-q="p${k}"]`, el))).length;
-        if (blank && !warned) { warned = true; return U.toast(`Còn ${blank} câu chưa trả lời — bấm lần nữa để sang đoạn sau (câu trống tính là sai).`, 4000); }
-        c.qs.forEach((q, k) => res.push({ q, ok: qGrade(q, $(`[data-q="p${k}"]`, el), false) }));
-        Player.stop(); next();
-      };
-    };
-    const finish = () => {
-      const items = res.map((r) => Insight.itemFor(r.q, r.ok));
-      const e = Insight.estimate(items);
-      const acc = {}; res.forEach((r) => { const a = (acc[r.q._book] = acc[r.q._book] || [0, 0]); a[1]++; if (r.ok) a[0]++; });
-      if (!e) { el.innerHTML = `<div class="card error">Không đủ câu để ước lượng.</div>`; return; }
-      Store.data.placement.push({ at: Date.now(), est: e.score, n: items.length, acc });
-      Store.save();
-      const pr = Plan.profileFor(e.score);
-      el.innerHTML = html`<h1>📏 Kết quả kiểm tra đầu vào</h1>
-        <div class="card result-big"><div><b>${e.score}</b><span>TOEIC Listening ước lượng (5–495)</span></div>
-          <div><b>${res.filter((r) => r.ok).length}/${res.length}</b><span>câu đúng</span></div>
-          <div><b>${pr.name}</b><span>cấu hình gợi ý</span></div></div>
-        <div class="card"><h3>Theo mức độ</h3>
-          ${raw(PLACE.map(([bk]) => acc[bk] ? html`<div class="skill"><span>${LEVEL_NAME[bk]}</span>${raw(U.bar(acc[bk][0], acc[bk][1]))}<span class="muted small">${acc[bk][0]}/${acc[bk][1]}</span></div>` : "").join(""))}
-          <p class="muted small">${pr.note}</p>
-          <p class="muted small">Ước lượng thô từ ${res.length} câu (mô hình có tính xác suất đoán). Sai số có thể ±60 điểm; làm lại sau 4–6 tuần để theo dõi tiến bộ.</p>
-          <div class="actions"><a class="btn" href="#/plan/placement">Tạo lộ trình theo kết quả này ›</a><a class="btn ghost" href="#/ets">Về Luyện đề</a></div></div>
-        <div class="card"><h3>Đáp án</h3>${raw(res.map((r) => {
-          const q = r.q, ans = q.type === "tf" ? (q.ans ? "True" : "False") : q.opts[q.ans];
-          return html`<p class="small ${r.ok ? "good-text" : "bad-text"}">${r.ok ? "✓" : "✗"} <span class="muted">${where(q)}</span> · ${q.label} → <b>${ans}</b></p>`;
-        }).join(""))}</div>`;
-    };
-    intro();
-    return () => { RUN++; Player.stop(); };
-  };
+  // Kiểm tra đầu vào (câu trong sách) đã bỏ 2026-12-11 — trùng Đánh giá nhanh 20 câu (câu ETS thật, thích ứng). Link cũ chuyển sang đó.
+  Views.placement = async () => { location.replace("#/ability/check"); };
 
   // =====================================================================
   // Sổ lỗi sai + ôn bài cũ

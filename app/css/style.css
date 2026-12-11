@@ -590,9 +590,20 @@ h1 .cefr { font-size: .8rem; padding: 4px 8px; }
 .ai-task .muted.small { flex-basis: 100%; padding-left: 26px; }
 .ai-task.done label span { text-decoration: line-through; opacity: .6; }
 .ai-task.late:not(.done) label span::after { content: " · trễ"; color: var(--bad); font-size: .8em; }
-.ai-steps h3 { margin-top: 18px; }
+.ai-steps h3 { margin-top: 0; }
 .ai-steps h3:first-child { margin-top: 0; }
 .ai-steps textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; }
 .ai-raw { white-space: pre-wrap; font-size: .82rem; max-height: 420px; overflow: auto; background: var(--bg); padding: 10px; border-radius: 8px; }
 .tag.warn { background: var(--warn, #f5a623); color: #fff; }
 .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ai-steps summary, .tc-book > summary { cursor: pointer; list-style: none; }
+.ai-steps summary::-webkit-details-marker, .tc-book > summary::-webkit-details-marker { display: none; }
+.ai-steps summary h3, .tc-book > summary h3 { display: inline; margin: 0; }
+.ai-steps summary h3::after, .tc-book > summary h3::after { content: " ▾"; color: var(--muted, #888); font-size: .8em; }
+.ai-ol li { margin: 6px 0; }
+.ai-advice { border-left: 4px solid var(--accent); }
+.st-more > summary { list-style: none; cursor: pointer; }
+.st-more > summary::-webkit-details-marker { display: none; }
+.st-more > summary h3 { margin: 0; }
+.st-more > summary h3::after { content: " ▾"; color: var(--muted); }
+.st-more[open] > summary h3::after { content: " ▴"; }

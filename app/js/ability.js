@@ -229,7 +229,7 @@
       else if (Date.now() - lastFull.at > 28 * DAY) {
         const t = Ets.IDX.tests.filter((x) => x.timed && !Ets.attemptsFull().some((a) => a.book === x.book && a.n === x.n))
           .sort((x, y) => (Ets.reserved(y.book, y.n) ? 1 : 0) - (Ets.reserved(x.book, x.n) ? 1 : 0))[0];
-        if (t) acts.push({ icon: "⏱", title: `Thi định kỳ: ${t.book === "ets23" ? "ETS 2023" : "ETS 2024"} Test ${t.n}`, href: `#/ets/${t.book}/${t.n}/exam`,
+        if (t) acts.push({ icon: "⏱", title: `Thi định kỳ: ${U.etsBook(t.book)} Test ${t.n}`, href: `#/ets/${t.book}/${t.n}/exam`,
           why: `Lần thi full gần nhất cách đây ${Math.round((Date.now() - lastFull.at) / DAY)} ngày — đo lại điểm thật mỗi 3–4 tuần.` });
       } else if (lastCat && Date.now() - lastCat.at > 14 * DAY && Date.now() - lastFull.at > 14 * DAY)
         acts.push({ icon: "📏", title: "Đánh giá nhanh lại (20 câu)", href: "#/ability/check", why: "Đã 2 tuần: kiểm tra xem năng lực thay đổi thế nào." });
@@ -390,27 +390,27 @@
         <div class="card"><h3>🗺 Bản đồ năng lực</h3>
           <p class="muted small">Mức thành thạo = khả năng làm đúng một câu điển hình của dạng đó (đã trừ đoán mò). Đỏ &lt; 50% · vàng 50–74% · xanh ≥ 75% · xám = chưa đủ 4 câu (đang dự đoán theo năng lực chung). ▲▼ = thay đổi so với 2 tuần trước.</p>
           ${raw(skillRows(P, P0))}</div>
-        <div class="card"><h3>Cách hoạt động</h3>
-          <ol class="small">
+        <div class="card"><div class="actions"><a class="btn" href="#/ability/check">📏 Đánh giá nhanh 20 câu</a><a class="btn ghost" href="#/ability/train/auto">🎯 Luyện kỹ năng yếu nhất</a></div>
+          <details class="tc-book"><summary><h3>ℹ Cách hoạt động</h3></summary><ol class="small">
             <li><b>Đánh giá nhanh</b> 20 câu thích ứng: đúng thì câu sau khó hơn, sai thì dễ hơn → điểm Listening ± sai số.${raw(lastCat ? ` Lần gần nhất: <b>${lastCat.est}</b> (${new Date(lastCat.at).toLocaleDateString("vi-VN")}).` : "")}</li>
             <li>Mọi câu ETS bạn làm (thi, luyện Part, luyện thích ứng) cập nhật <b>mức thành thạo từng dạng câu</b>.</li>
             <li><b>Bước tiếp theo</b> chọn dạng yếu nhất và cách học theo mức: dưới 250 học bài sách trước rồi luyện câu ETS có nghe lại; 250–345 luyện có đọc trước câu hỏi; từ 350 luyện như thi thật (nghe 1 lần).</li>
             <li>Luyện thích ứng chọn câu có xác suất đúng khoảng 70%: đủ khó để tiến bộ, không quá khó để nản.</li>
             <li>Cứ 3–4 tuần thi 1 đề full (ưu tiên đề 🔒 giữ lại) để đo lại bằng điểm thật.</li></ol>
           <p class="muted small">Độ khó từng câu là ước lượng (dạng câu, tốc độ nói, giọng đọc) — ETS không công bố. Làm khoảng 200–300 câu thì mức thành thạo đáng tin hơn.</p>
-          <div class="actions"><a class="btn" href="#/ability/check">📏 Đánh giá nhanh 20 câu</a><a class="btn ghost" href="#/ability/train/auto">🎯 Luyện kỹ năng yếu nhất</a></div></div>
+          </details></div>
       </div>
       ${raw(PR ? html`<div class="row2">
         <div class="card ab-read"><h3>📖 Bản đồ năng lực Reading</h3>
           <p class="muted small">${PR.score != null ? `Reading ≈ ${PR.score} (${PR.src}).` : "Chưa có điểm Reading."} Cùng cách tính như phần nghe; độ khó câu theo dạng câu, số văn bản và độ dài đoạn.</p>
           ${raw(skillRows(PR, PR0, true))}</div>
-        <div class="card"><h3>Reading làm gì trước?</h3>
-          <ol class="small"><li><b>Đánh giá nhanh Reading</b> 20 câu thích ứng (Part 5: 10 · Part 6: 1 đoạn · Part 7: 2 bài).</li>
+        <div class="card"><div class="actions"><a class="btn" href="#/ability/read/check">📖 Đánh giá nhanh Reading</a><a class="btn ghost" href="#/ability/read/train/auto">🎯 Luyện dạng Reading yếu nhất</a></div>
+          <details class="tc-book"><summary><h3>ℹ Reading làm gì trước?</h3></summary><ol class="small"><li><b>Đánh giá nhanh Reading</b> 20 câu thích ứng (Part 5: 10 · Part 6: 1 đoạn · Part 7: 2 bài).</li>
             <li>Dạng yếu ở Part 5/6 → luyện thích ứng kèm giải thích ngữ pháp; mục tiêu ≤ 22 giây/câu.</li>
             <li>Part 7 → luyện theo dạng câu hỏi; mục tiêu khoảng 1 phút/câu.</li>
             <li>Đủ dữ liệu thì thi 1 đề Reading 75 phút để có điểm quy đổi và TOEIC tổng.</li></ol>
           <p class="muted small">Hiện có ${EtsR.IDX.length} đề Reading (${EtsR.IDX.length * 100} câu)${EtsR.IDX.length < 4 ? " — kho câu luyện còn nhỏ" : ""}. Đề 🔒 9–10 được giữ để thi định kỳ.</p>
-          <div class="actions"><a class="btn" href="#/ability/read/check">📖 Đánh giá nhanh Reading</a><a class="btn ghost" href="#/ability/read/train/auto">🎯 Luyện dạng Reading yếu nhất</a></div></div>
+          </details></div>
       </div>` : "")}`;
   };
 

@@ -141,5 +141,7 @@
   };
   U.cefrMixHtml = (mix) => mix ? U.cefrTag(mix.main, "Mức trung vị độ khó các câu") + ` <span class="muted small cefr-dist">${["A1", "A2", "B1", "B2", "C1"].filter((k) => mix.dist[k] >= 0.05).map((k) => `${k} ${Math.round(mix.dist[k] * 100)}%`).join(" · ")}</span>` : "";
 
+  // Tên bộ đề ETS ("ets23" → "ETS 2023") lấy từ app/data/ets/index.js
+  U.etsBook = (b) => ((window.TFL_ETS_INDEX && TFL_ETS_INDEX.books.find((x) => x.id === b)) || {}).title || String(b).replace(/^ets(\d\d)$/, "ETS 20$1");
   window.U = U;
 })();

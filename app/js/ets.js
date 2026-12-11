@@ -204,7 +204,7 @@
       const txt = !textless || show ? (q.opts || [])[i] || "" : "";
       const vi = show && q.optsVi ? q.optsVi[i] : "";
       return html`<button class="ets-opt ${cls}" data-q="${q.n}" data-i="${i}" ${name ? raw(`data-name="${esc(name)}"`) : ""}><b>${L4[i]}</b><span>${txt}${raw(vi ? html`<i class="vi">${vi}</i>` : "")}</span></button>`;
-    }).join(""))}</div>`;
+    }).join(""))}</div>${raw(show && q.expl ? html`<div class="rd-expl"><p>💡 ${q.expl}</p></div>` : "")}`;
   }
   function qHead(q, show) {
     if (q.part === 1) return html`<div class="ets-qh"><span class="qn">${q.n}</span> <span class="muted small">Chọn câu tả đúng nhất bức tranh</span>${raw(lvTag(q, show))}</div>`;
@@ -288,9 +288,11 @@
     const rows = (g, labels, order) => (order || Object.keys(g)).filter((k) => g[k]).map((k) =>
       html`<div class="skill"><span>${labels[k] || k}</span>${raw(bar(g[k]))}<span class="muted small">${pct(g[k].ok, g[k].n)}% · ${g[k].n}</span></div>`).join("");
     const books = IDX.books.map((b) => {
-      const ts = IDX.tests.filter((t) => t.book === b.id).sort((x, y) => x.n - y.n);
-      if (!ts.length) return "";
-      return html`<div class="card"><h3>${b.title}</h3><div class="ets-grid">${raw(ts.map((t) => {
+      // gộp số đề có Listening và/hoặc Reading (ETS 2020 chỉ có audio một số đề)
+      const nums = [...new Set([...IDX.tests, ...(IDX.reading || [])].filter((t) => t.book === b.id).map((t) => t.n))].sort((x, y) => x - y);
+      if (!nums.length) return "";
+      return html`<div class="card"><h3>${b.title}</h3><div class="ets-grid">${raw(nums.map((n) => {
+        const t = IDX.tests.find((x) => x.book === b.id && x.n === n) || { book: b.id, n, none: true };
         const as = att.filter((a) => a.book === t.book && a.n === t.n);
         const f = as.filter((a) => a.mode === "full").slice(-1)[0];
         const best = Math.max(0, ...as.filter((a) => a.mode === "full").map((a) => a.scaled || 0));
@@ -300,24 +302,23 @@
         return html`<div class="ets-test ${f || (rd && rd.f) ? "done" : ""}">
           <div class="et-h"><b>Test ${t.n}</b>${raw(rsv ? ` <span class="muted small" title="Giữ để thi định kỳ: không dùng trong luyện tập cho tới khi thi full">🔒</span>` : "")}
             ${raw(tot ? html`<span class="et-score" title="TOEIC = Listening + Reading">${tot}</span>` : "")}</div>
-          <div class="et-sec"><div class="et-sh"><span>🎧 Listening <span class="lv" data-lv="L:${t.book}:${t.n}"></span></span>${raw(f ? html`<b class="et-sc">${f.scaled}</b>` : "")}</div>
+          ${raw(t.none ? html`<div class="et-sec"><div class="et-sh"><span>🎧 Listening</span></div><div class="muted small">Không có audio đề này — chỉ có Reading.</div></div>` : html`<div class="et-sec"><div class="et-sh"><span>🎧 Listening <span class="lv" data-lv="L:${t.book}:${t.n}"></span></span>${raw(f ? html`<b class="et-sc">${f.scaled}</b>` : "")}</div>
           <div class="muted small">${f ? html`${f.raw}/100 · ${fmtDate(f.at)}${raw(best > f.scaled ? ` · cao nhất ${best}` : "")}` : as.length ? `Đã luyện ${as.length} lần` : "Chưa làm"}${raw(t.timed ? "" : " · ⚠ chưa có mốc thời gian")}</div>
           <div class="et-btns"><a class="btn small-btn" href="#/ets/${t.book}/${t.n}/exam">⏱ Thi 45′</a>
             <a class="btn ghost small-btn" href="#/ets/${t.book}/${t.n}/review${f ? "/" + f.id : ""}">📖 ${f ? "Xem lại" : "Đáp án"}</a>
-            ${raw(rsv ? "" : [1, 2, 3, 4].map((pp) => `<a class="chip" href="#/ets/${t.book}/${t.n}/part/${pp}" title="Luyện ${PARTN[pp]}">P${pp}</a>`).join(""))}</div></div>
+            ${raw(rsv ? "" : [1, 2, 3, 4].map((pp) => `<a class="chip" href="#/ets/${t.book}/${t.n}/part/${pp}" title="Luyện ${PARTN[pp]}">P${pp}</a>`).join(""))}</div></div>`)}
           ${raw(rd ? rd.html : "")}</div>`;
       }).join(""))}</div></div>`;
     }).join("");
     el.innerHTML = html`<h1>🏆 Đề ETS</h1>
       <section class="today wide">
-        <div class="stat"><b>${last ? last.scaled : "—"}</b><span>điểm ETS gần nhất${raw(last ? ` (${fmtDate(last.at)})` : "")}</span></div>
-        <div class="stat"><b>${full.length}</b><span>lần thi full</span></div>
-        <div class="stat"><b>${its.length ? pct(its.filter((x) => x.ok).length, its.length) + "%" : "—"}</b><span>đúng (120 ngày, ${its.length} câu)</span></div>
+        <div class="stat"><b>${last ? last.scaled : "—"}</b><span>🎧 Listening gần nhất${raw(last ? ` (${fmtDate(last.at)})` : "")}</span></div>
+        ${raw(window.EtsR ? EtsR.statsHtml() : "")}
       </section>
       ${raw(!full.length ? html`<div class="card"><h3>Bắt đầu thế nào?</h3>
         <ol class="small"><li>Thi <b>1 đề full</b> (45 phút, như thi thật) để có điểm quy đổi và chẩn đoán điểm yếu.</li>
           <li>Xem lại từng câu sai: nghe lại đoạn chứa đáp án, đọc lời thoại, chép chính tả câu đó.</li>
-          <li>Luyện điểm yếu ở tab <a href="#/ability">🧭 Năng lực</a> và luyện riêng từng Part bên dưới; 3–4 tuần thi 1 đề mới.</li></ol>
+          <li>Luyện điểm yếu và từng Part ở tab <a href="#/ability">🧭 Năng lực</a>; 3–4 tuần thi 1 đề mới.</li></ol>
         <p class="muted small">🔒 Test 9–10 của mỗi bộ được giữ lại để thi định kỳ (không xuất hiện trong luyện tập cho tới khi bạn thi full). Đề đã luyện rồi thì điểm thi lại sẽ cao hơn thực lực.</p></div>` : "")}
       ${raw(full.length ? html`<div class="row2">
         <div class="card"><h3>📈 Điểm ETS theo thời gian</h3>
@@ -329,19 +330,13 @@
           ${raw(Object.keys(byAcc).length ? html`<h3>Theo giọng đọc</h3>${raw(rows(byAcc, ACC, ["Am", "Cn", "Br", "Au"]))}` : "")}
           ${raw(fat.a.n >= 20 && fat.b.n >= 20 ? html`<p class="small">Độ bền tập trung: Q32–66 đúng <b>${pct(fat.a.ok, fat.a.n)}%</b>, Q67–100 đúng <b>${pct(fat.b.ok, fat.b.n)}%</b>${raw(fat.a.ok / fat.a.n - fat.b.ok / fat.b.n > 0.1 ? " — giảm rõ ở cuối đề: luyện nghe liên tục 45 phút, đọc trước câu hỏi Part 4." : "")}</p>` : "")}</div>
       </div>` : "")}
-      ${raw(html`<div class="card"><h3>🎯 Luyện tiếp</h3>
-        ${raw(Object.entries(byAcc).filter(([, v]) => v.n >= 10 && v.ok / v.n < 0.6).map(([k, v]) => html`<div class="reco"><b>${ACC[k]}</b> <span class="muted small">đúng ${pct(v.ok, v.n)}%</span>
-          <p class="small">Luyện các câu giọng này, chép chính tả câu chứa đáp án.</p><a class="btn small-btn" href="#/ets/drill/acc/${k}">Luyện giọng này ›</a></div>`).join(""))}
-        <div class="actions"><a class="btn" href="#/ability">🧭 Luyện kỹ năng yếu ›</a>${raw(its.length ? `<a class="btn ghost" href="#/ets/drill/wrong/1">📒 Làm lại câu ETS từng sai</a>` : "")}<a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS</a></div>
-        <p class="muted small">Chẩn đoán theo từng dạng câu (Wh-, Yes/No, hàm ý, biểu đồ…) và bài luyện vừa sức nằm ở tab Năng lực.</p></div>`)}
-      <div class="card"><h3>🎯 Luyện riêng từng Part</h3>
-        <p class="small">Chỉ luyện 1 Part, câu lấy từ nhiều đề khác nhau (không cần làm cả đề). Ví dụ chọn Part 2 → 10 câu hỏi – đáp lấy từ nhiều đề.</p>
-        <div class="et-sh"><span>🎧 Listening</span></div><div class="actions">${raw([1, 2, 3, 4].map((pp) => `<a class="btn ghost" href="#/ets/drill/part/${pp}">${PARTN[pp]}</a>`).join(""))}</div>
-        ${raw(window.EtsR && EtsR.IDX.length ? html`<div class="et-sh"><span>📖 Reading</span></div><div class="actions">${raw([5, 6, 7].map((pp) => `<a class="btn ghost" href="#/ets/r/drill/${pp}">${EtsR.PARTN[pp]}</a>`).join(""))}</div>` : "")}
-        <p class="muted small">App ưu tiên câu bạn chưa làm, sau đó tới câu từng sai; không lấy Test 9–10 đang giữ để thi định kỳ. Part 3/4 có bước đọc trước câu hỏi như phòng thi. Mỗi lượt: Listening khoảng 10 câu (Part 3/4 gồm 3–4 đoạn, mỗi đoạn 3 câu); Reading: Part 5 20 câu, Part 6 4 đoạn, Part 7 6 bài.</p>
-        <label class="small"><input type="checkbox" id="ets-rsv" ${E().reserve ? "checked" : ""}> Giữ Test 9–10 mỗi bộ để thi định kỳ (không dùng khi luyện)</label></div>
+      <div class="card"><h3>🎯 Luyện</h3>
+        <div class="actions"><a class="btn" href="#/ability">🧭 Luyện kỹ năng yếu & từng Part ›</a>${raw(its.length ? `<a class="btn ghost" href="#/ets/drill/wrong/1">📒 Làm lại câu ETS từng sai</a>` : "")}<a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS</a></div>
+        ${raw(Object.entries(byAcc).filter(([, v]) => v.n >= 10 && v.ok / v.n < 0.6).map(([k, v]) => html`<p class="small">⚠ Giọng <b>${ACC[k]}</b> mới đúng ${pct(v.ok, v.n)}% — <a href="#/ets/drill/acc/${k}">luyện các câu giọng này ›</a></p>`).join(""))}
+        <p class="muted small">Luyện từng Part (1–7) và từng dạng câu nằm ở tab 🧭 Năng lực: câu chọn vừa sức và cập nhật bản đồ năng lực. Muốn luyện Part của một đề cụ thể: bấm P1–P7 trong thẻ Test bên dưới.</p>
+        <label class="small"><input type="checkbox" id="ets-rsv" ${E().reserve ? "checked" : ""}> 🔒 Giữ Test 9–10 mỗi bộ để thi định kỳ (không dùng khi luyện)</label></div>
       ${raw(books)}
-      ${raw(window.EtsR ? EtsR.overviewHtml() : "")}`;
+`;
     fillLevels(el);
     $("#ets-rsv", el).onchange = (e) => { E().reserve = e.target.checked; Store.save(); Views.ets(p, el); };
   };

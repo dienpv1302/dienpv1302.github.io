@@ -492,16 +492,14 @@
     return true;
   }
 
-  // ---------------- Khối Reading trên trang #/ets ----------------
-  function overviewHtml() {
+  // ---------------- Ô thống kê Reading ở đầu trang #/ets ----------------
+  function statsHtml() {
     if (!IDX.length) return "";
     const last = latestFull(), est = estimate();
     const lEst = Insight.currentEstimate();
     const tot = est && lEst ? est.score + lEst.score : null;
-    return html`<div class="card rd-overview"><h3>📖 Reading (Part 5–7)</h3>
-      <p class="small">${raw(last ? html`Đề Reading gần nhất: <b>${last.scaled}</b> (${fmtDate(last.at)}).` : "Chưa thi đề Reading nào.")}
-        ${raw(tot ? html` Ước lượng TOEIC tổng: <b>≈ ${tot}</b> (Listening ${lEst.score} + Reading ${est.score}).` : "")}</p>
-      <p class="muted small">Đề Reading nằm trong từng thẻ Test ở trên (dòng 📖 Reading: thi 75 phút, đáp án, luyện P5–P7). Hiện có ${IDX.length} đề: ${[...new Set(IDX.map((t) => Ets.IDX.books.find((b) => b.id === t.book)?.title || t.book))].join(", ")}.</p></div>`;
+    return html`<div class="stat rd-stat"><b>${last ? last.scaled : "—"}</b><span>📖 Reading gần nhất${raw(last ? ` (${fmtDate(last.at)})` : "")}</span></div>
+      <div class="stat"><b>${tot ? "≈ " + tot : "—"}</b><span>TOEIC ước lượng${raw(tot ? ` (L ${lEst.score} + R ${est.score})` : " (cần cả Listening + Reading)")}</span></div>`;
   }
 
   // Dòng Reading trong thẻ Test của trang Đề ETS (null nếu đề chưa có Reading)
@@ -519,7 +517,7 @@
 
   window.EtsR = {
     IDX, TAG, PARTN, RECO, TARGET, scaled, load, loadAll, items, attemptsFull, latestFull, estimate, reserved, refOf,
-    resolve, loadRefs, relistenCard, overviewHtml, testRow, runSession, groupHtml, record, itemRow, get tests() { return tests; },
+    resolve, loadRefs, relistenCard, statsHtml, testRow, runSession, groupHtml, record, itemRow, get tests() { return tests; },
     cancel: () => { RUN++; },
   };
 })();

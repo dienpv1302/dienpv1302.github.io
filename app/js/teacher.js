@@ -2,7 +2,7 @@
 //   • Mỗi lần mở web (1 lần / phiên trình duyệt): hộp "Cô nhắn" — chào, nhận xét buổi trước, việc cần làm hôm nay, điểm yếu, mẹo học.
 //   • Sau mỗi buổi học (rời trang học khi đã làm ≥ 5 hoạt động, hoặc nộp 1 bài thi): bảng "Nhận xét" — đã làm gì, đúng bao nhiêu,
 //     điểm mạnh/yếu trong buổi, lỗi chép chính tả hay gặp, nhắc việc tiếp theo.
-//   • Trang #/teacher: thư của cô hôm nay + sổ nhận xét các buổi + nhận xét tuần.
+//   • Trang #/teacher: thư của cô hôm nay + khối 🤖 Nhờ AI nhận xét sâu (aicoach.js) + sổ nhận xét các buổi.
 // Dữ liệu: Store.data.teacher = {notes: [{at, from, to, stats, lines[], next?}], mark, greetDay}; cài đặt Store.settings.teacher ("on" | "quiet").
 (function () {
   const { html, raw, esc, $ } = U;
@@ -285,37 +285,33 @@
     const g = await greeting();
     const t = T(); t.unread = 0; Store.save();
     const notes = t.notes.slice().reverse();
-    let week = null; try { week = Insight.weeklyReport(0); } catch (e) { /* */ }
     el.innerHTML = html`<h1>👩‍🏫 Cô giáo</h1>
+      ${raw(window.AiCoach ? AiCoach.adviceCard() : "")}
       <div class="card tc-letter"><div class="tc-head"><span class="tc-av">👩‍🏫</span><div><b>${g.hi}</b><div class="muted small">Thư của cô hôm nay</div></div></div>
         <ul class="tc-lines">${raw(g.lines.map(lineHtml).join(""))}</ul>${raw(reviewHtml(g.review))}${raw(nextHtml(g.next, g.review))}<p class="tc-tip">💬 <i>Mẹo hôm nay:</i> ${g.tip}</p></div>
-      ${raw(week && week.cur.active ? html`<div class="card"><h3>📊 Nhận xét tuần này</h3><ul class="tc-lines">
-        <li class="tc-info"><span class="tc-i">📌</span><span>Em đã học ${week.cur.active}/7 ngày, ${Math.round((week.cur.sec || 0) / 60)} phút${week.firstAcc != null ? `, đúng ${Math.round(week.firstAcc * 100)}% câu làm lần đầu${week.firstAccPrev != null ? ` (tuần trước ${Math.round(week.firstAccPrev * 100)}%)` : ""}` : ""}.</span></li>
-        ${raw(week.strengths.map((s) => `<li class="tc-good"><span class="tc-i">✅</span><span>Điểm mạnh: <b>${esc(s.label)}</b> — đúng ${Math.round(s.acc * 100)}%.</span></li>`).join(""))}
-        ${raw(week.weak.map((s) => `<li class="tc-warn"><span class="tc-i">💡</span><span>Cần cải thiện: <b>${esc(s.label)}</b> — đúng ${Math.round(s.acc * 100)}%.</span></li>`).join(""))}
-        ${raw(week.reco.slice(0, 3).map((r) => `<li class="tc-info"><span class="tc-i">👉</span><span>${esc(r.why)}: ${esc(r.what)} ${r.href ? `<a class="chip" href="${r.href}">Mở ›</a>` : ""}</span></li>`).join(""))}</ul></div>` : "")}
-      <div class="card"><h3>📒 Sổ nhận xét các buổi học</h3>
-        ${raw(notes.length ? notes.slice(0, 30).map((n) => html`<details class="tc-note"><summary><b>${new Date(n.at).toLocaleString("vi-VN", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</b>
+      ${raw(window.AiCoach ? AiCoach.panelHtml() : "")}
+      ${raw(window.AiCoach ? AiCoach.historyHtml() : "")}
+      <div class="card"><details class="tc-book"${notes.length && notes.length <= 3 ? " open" : ""}><summary><h3>📒 Sổ nhận xét các buổi học <span class="muted small">(${notes.length})</span></h3></summary>
+        ${raw(notes.length ? notes.slice(0, 20).map((n) => html`<details class="tc-note"><summary><b>${new Date(n.at).toLocaleString("vi-VN", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</b>
             <span class="muted small">${n.answered ? `${n.correct}/${n.answered} câu đúng` : `${n.n} hoạt động`}${n.dictAvg != null ? ` · chép ${n.dictAvg}%` : ""}</span></summary>
-            <ul class="tc-lines">${raw(n.lines.map(lineHtml).join(""))}</ul></details>`).join("") : `<p class="muted">Chưa có buổi học nào. Học xong một bài (≥ ${MIN_ACTS} câu), cô sẽ nhận xét ở đây.</p>`)}</div>
-      <div class="card"><h3>⚙ Cách cô làm việc</h3>
-        <ul class="small"><li>Mỗi lần mở web, cô gửi 1 lời nhắn: việc cần làm hôm nay, điểm yếu, mẹo học.</li>
-          <li>Khi em rời trang học sau khi làm ít nhất ${MIN_ACTS} câu/hoạt động, cô nhận xét buổi đó. Bấm nút 👩‍🏫 ở góc màn hình để xin nhận xét bất cứ lúc nào.</li>
-          <li>Nhận xét dựa trên kết quả thật của em (tỉ lệ đúng, dạng câu sai, lỗi chép chính tả, shadowing, ôn thẻ), không dùng AI và không gửi dữ liệu đi đâu.</li>
-          <li>Muốn nhận xét sâu hơn: mỗi tuần gửi báo cáo cho <a href="#/ai">🤖 Gia sư AI</a> (Claude). Cô sẽ nhắc khi đến lúc gửi và nhắc các việc gia sư AI giao.</li></ul>
-        <label class="small"><input type="checkbox" id="tc-quiet" ${on() ? "" : "checked"}> Tắt hộp nhắn tự bật lên (vẫn xem được ở trang này và nút 👩‍🏫)</label></div>`;
+            <ul class="tc-lines">${raw(n.lines.map(lineHtml).join(""))}</ul></details>`).join("") : `<p class="muted">Chưa có buổi học nào. Học xong một bài (≥ ${MIN_ACTS} câu), cô sẽ nhận xét ở đây.</p>`)}</details></div>
+      <p class="muted small"><label><input type="checkbox" id="tc-quiet" ${on() ? "" : "checked"}> Tắt hộp nhắn tự bật lên khi mở web</label> · Nhận xét của cô dựa trên kết quả thật, không dùng AI; số liệu tuần xem ở <a href="#/stats">📊 Thống kê</a>.</p>`;
     $("#tc-quiet", el).onchange = (e) => { Store.setSetting("teacher", e.target.checked ? "quiet" : "on"); U.toast(e.target.checked ? "Cô sẽ không tự bật hộp nhắn nữa" : "Đã bật lại lời nhắn của cô"); };
+    if (window.AiCoach) AiCoach.bindPanel(el, () => Views.teacher(p, el));
+    if (/#ai$/.test(location.hash) || p === "ai") { const a = $("#ai", el); if (a) a.scrollIntoView(); }
     paintFab();
   };
 
-  // Thẻ "Cô giáo nhắn" trên trang Hôm nay
+  // Thẻ "👩‍🏫 Việc hôm nay" trên trang Hôm nay — 1 danh sách duy nhất: lời nhắn (gồm việc gia sư AI giao) → ôn bài cũ đến hạn → học mới.
+  // "Học tiếp unit" để thẻ ▶ Học tiếp bên dưới lo, không lặp lại ở đây.
   async function homeCard() {
     const g = await greeting();
-    const top = g.lines.slice(0, 2), n1 = g.next[0];
-    return html`<div class="card tc-home"><div class="tc-head"><span class="tc-av">👩‍🏫</span><div><b>${g.hi}</b><div class="muted small">Cô giáo nhắn</div></div>
-        <a class="btn ghost small-btn" href="#/teacher">Xem thư & sổ nhận xét ›</a></div>
-      <ul class="tc-lines">${raw((top.length ? top : n1 ? [{ t: "info", x: "Việc nên làm trước: " + n1.x, href: n1.href, cta: n1.cta }] : []).map(lineHtml).join(""))}
-        ${raw(g.review.length ? lineHtml({ t: "warn", x: `🔁 Ôn bài cũ trước (~${g.review.reduce((s, r) => s + r.min, 0)} phút): ${g.review.map((r) => r.x.replace(/ —.*$/, "").replace(/<[^>]+>/g, "")).join(" · ")}.`, href: g.review[0].href, cta: g.review[0].cta }) : "")}</ul>
+    const top = g.lines.slice(0, 2), seen = new Set(top.map((l) => l.href).filter(Boolean));
+    const next = g.next.filter((n) => n.cta !== "Học tiếp" && !seen.has(n.href));
+    return html`<div class="card tc-home"><div class="tc-head"><span class="tc-av">👩‍🏫</span><div><b>Việc hôm nay</b><div class="muted small">${g.hi} — cô giáo nhắn</div></div>
+        <a class="btn ghost small-btn" href="#/teacher">Thư & tư vấn AI ›</a></div>
+      <ul class="tc-lines">${raw(top.map(lineHtml).join(""))}</ul>
+      ${raw(reviewHtml(g.review))}${raw(nextHtml(next, g.review))}
       <p class="tc-tip">💬 ${g.tip}</p></div>`;
   }
 

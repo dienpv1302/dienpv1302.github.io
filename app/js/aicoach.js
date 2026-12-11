@@ -1,4 +1,4 @@
-// 🤖 Gia sư AI (#/ai) — dùng AI chat (claude.ai: Sonnet hằng tuần, Opus hằng tháng) làm giáo viên hướng dẫn, KHÔNG gọi API:
+// 🤖 Gia sư AI (khối trong trang 👩‍🏫 Cô giáo #/teacher; #/ai chuyển về đó) — dùng AI chat (claude.ai: Sonnet hằng tuần, Opus hằng tháng) làm giáo viên hướng dẫn, KHÔNG gọi API:
 //   1. Xuất: file Markdown "listenpath-gia-su-AI-<tài khoản>-<ngày>.md" gồm HƯỚNG DẪN CHO AI (vai trò, quy tắc, khung trả lời,
 //      lược đồ khối JSON `listenpath-advice`) + ngữ cảnh web (tính năng kèm đường dẫn được phép, ý nghĩa chỉ số) + số liệu học đã
 //      tổng hợp + mẫu câu sai + lời tư vấn kỳ trước và mức làm theo. Người học chỉ cần kéo file vào chat, không gõ thêm gì.
@@ -23,8 +23,8 @@
     /^$/, /^books$/, /^book\/(basic|developing|expanding|toeic)$/, /^book\/(basic|developing|expanding|toeic)\/unit\/\d+(\/(lesson|dict|shadow|vocab))?$/,
     /^book\/(basic|developing|expanding)\/test\/\d+(\/(lesson|dict|shadow|vocab))?$/, /^book\/toeic\/secret\/\d+$/,
     /^review$/, /^relisten$/, /^plan$/, /^stats$/, /^teacher$/, /^guide$/, /^ai$/,
-    /^ets$/, /^ets\/vocab$/, /^ets\/(ets23|ets24)\/\d+\/(exam|review)$/, /^ets\/(ets23|ets24)\/\d+\/part\/[1-4]$/,
-    /^ets\/r\/(ets23|ets24)\/\d+\/(exam|review)$/, /^ets\/r\/(ets23|ets24)\/\d+\/part\/[5-7]$/, /^ets\/r\/drill\/[5-7]$/,
+    /^ets$/, /^ets\/vocab$/, /^ets\/(ets\d\d)\/\d+\/(exam|review)$/, /^ets\/(ets\d\d)\/\d+\/part\/[1-4]$/,
+    /^ets\/r\/(ets\d\d)\/\d+\/(exam|review)$/, /^ets\/r\/(ets\d\d)\/\d+\/part\/[5-7]$/, /^ets\/r\/drill\/[5-7]$/,
     /^ets\/drill\/(part|tag|acc|wrong)\/[\w-]+$/,
     /^ability$/, /^ability\/check$/, /^ability\/read\/check$/,
     /^ability\/train\/[\w-]+(\/(learn|practice|exam))?$/, /^ability\/read\/train\/[\w-]+(\/(learn|practice|exam))?$/,
@@ -109,7 +109,7 @@
           if (ln) out.push(`- [Chép chính tả ${m.ref.split(":").slice(0, 2).join(" ")}] "${cut(ln.text, 160)}" — điểm lần gần nhất ${r ? Math.round((r.last || 0) * 100) : "?"}%${lapses}`);
         } else if ((m.kind === "e" || m.kind === "ed") && window.Ets) {
           const r = Ets.resolve(m.ref); if (!r) continue;
-          const [bk, tn] = m.ref.split(":"), src = `${bk === "ets23" ? "ETS 2023" : "ETS 2024"} Test ${tn}`;
+          const [bk, tn] = m.ref.split(":"), src = `${U.etsBook(bk)} Test ${tn}`;
           if (r.q) {
             const q = r.q, ch = chosenOf("ets", m.ref, q.n);
             const ev = (q.ev || []).map((id) => r.d._l && r.d._l[id] ? r.d._l[id].text : "").filter(Boolean).join(" ");
@@ -118,7 +118,7 @@
         } else if (m.kind === "er" && window.EtsR) {
           const r = EtsR.resolve(m.ref); if (!r || !r.q) continue;
           const q = r.q, [bk, tn] = m.ref.split(":"), ch = chosenOf("etsR", m.ref, q.n);
-          out.push(`- [${bk === "ets23" ? "ETS 2023" : "ETS 2024"} Reading ${String(tn).replace(/^R/, "Test ")} câu ${q.n}, Part ${q.part}, dạng ${EtsR.TAG[q.tag] || q.tag}] ${q.q ? `"${cut(q.q, 140)}" ` : ""}→ đúng: ${L4[q.ans]}. ${cut((q.opts || [])[q.ans], 60)}${ch != null && ch >= 0 ? ` · em chọn: ${L4[ch]}. ${cut((q.opts || [])[ch], 60)}` : ""}${lapses}`);
+          out.push(`- [${U.etsBook(bk)} Reading ${String(tn).replace(/^R/, "Test ")} câu ${q.n}, Part ${q.part}, dạng ${EtsR.TAG[q.tag] || q.tag}] ${q.q ? `"${cut(q.q, 140)}" ` : ""}→ đúng: ${L4[q.ans]}. ${cut((q.opts || [])[q.ans], 60)}${ch != null && ch >= 0 ? ` · em chọn: ${L4[ch]}. ${cut((q.opts || [])[ch], 60)}` : ""}${lapses}`);
         }
       } catch (e) { console.error(e); }
     }
@@ -137,6 +137,14 @@
     return lines.join("\n");
   }
 
+  // "ets23 Test 1–10 (Listening 10 · Reading 10) · …" theo dữ liệu đang có
+  function etsSummary() {
+    const I = window.TFL_ETS_INDEX; if (!I) return "Đề ETS";
+    return I.books.map((b) => {
+      const L = I.tests.filter((t) => t.book === b.id).map((t) => t.n), R = I.reading.filter((t) => t.book === b.id).map((t) => t.n);
+      return `${b.id} = ${b.title}: Listening Test ${L.join(",") || "—"} · Reading Test ${R.join(",") || "—"}`;
+    }).join("; ");
+  }
   const FEATURES = `| Tính năng | Đường dẫn (href) | Mô tả |
 |---|---|---|
 | Hôm nay | \`#/\` | Trang chủ: lời nhắn cô giáo, việc hôm nay |
@@ -147,9 +155,9 @@
 | Bí mật trí nhớ (sách TOEIC) | \`#/book/toeic/secret/<n>\` (n = 1..13) | Đọc kỹ thuật ghi nhớ tiếng Việt |
 | Ôn thẻ từ vựng (FSRS) | \`#/review\` | Thẻ đến hạn: Anh→Việt, nghe-gõ, Việt→Anh |
 | Sổ lỗi sai & bài cũ | \`#/relisten\` | Làm lại câu từng sai theo lịch hôm sau→3→7→21→60 ngày + kiểm tra độ nhớ unit sau 7/30 ngày |
-| Đề ETS | \`#/ets\` | 20 đề Listening + 20 đề Reading (ets23 Test 1–10, ets24 Test 1–10) |
-| Thi đề ETS Listening 45′ | \`#/ets/<ets23|ets24>/<n>/exam\`; luyện 1 Part của đề: \`#/ets/<book>/<n>/part/<1-4>\` | |
-| Thi đề ETS Reading 75′ | \`#/ets/r/<ets23|ets24>/<n>/exam\`; luyện 1 Part: \`#/ets/r/<book>/<n>/part/<5-7>\` | |
+| Đề ETS | \`#/ets\` | ${etsSummary()} |
+| Thi đề ETS Listening 45′ | \`#/ets/<ets17…ets24>/<n>/exam\`; luyện 1 Part của đề: \`#/ets/<book>/<n>/part/<1-4>\` | |
+| Thi đề ETS Reading 75′ | \`#/ets/r/<ets17…ets24>/<n>/exam\`; luyện 1 Part: \`#/ets/r/<book>/<n>/part/<5-7>\` | |
 | Luyện riêng 1 Part, câu lấy từ nhiều đề | \`#/ets/drill/part/<1-4>\`, Reading \`#/ets/r/drill/<5-7>\` | ~10 câu/lượt |
 | Luyện 1 dạng câu ETS / 1 giọng / câu từng sai | \`#/ets/drill/tag/<tag>\`, \`#/ets/drill/acc/<Am|Br|Au|Cn>\`, \`#/ets/drill/wrong/all\` | |
 | Từ vựng ETS | \`#/ets/vocab\` | Thêm từ hay gặp trong đề vào ôn thẻ |
@@ -238,8 +246,7 @@ ${FEATURES}
     const u = Auth.current(), name = u ? u.name || u.id : "học viên";
     const now = Date.now(), from = now - periodDays * DAY;
     const md = [];
-    if (!opts.dataOnly) md.push(INSTRUCTIONS(name));
-    else md.push(`# 📊 Số liệu học tập ListenPath — ${name}\n\n> Gửi AI: dùng hướng dẫn của Project "Gia sư TOEIC" để trả lời (2 phần: báo cáo + khối \`listenpath-advice\`).\n`);
+    md.push(INSTRUCTIONS(name));
 
     md.push(`\n---\n\n# SỐ LIỆU HỌC TẬP\n\nNgày xuất: **${fmtD(now)}** (${new Date().toLocaleDateString("vi-VN", { weekday: "long" })}) · Khoảng thời gian phân tích: ${periodDays} ngày gần nhất · Bắt đầu dùng web: ${fmtD(Store.data.created || now)}`);
     const le = lastExport(); if (le) md.push(`Lần gửi AI trước: ${fmtD(le.at)}.`);
@@ -281,11 +288,11 @@ ${FEATURES}
     if (!fl.length && !fr.length) md.push(`- Chưa thi đề full nào.`);
     for (const a of fl.slice(-6)) {
       const byP = {}; for (const it of a.items || []) { const p = it[2]; (byP[p] = byP[p] || [0, 0])[1]++; if (it[1]) byP[p][0]++; }
-      md.push(`- Listening ${a.book === "ets23" ? "ETS 2023" : "ETS 2024"} Test ${a.n} (${fmtD(a.at)}): ${a.raw}/100 đúng → **${a.scaled}** điểm · ${Object.entries(byP).map(([p, v]) => `P${p} ${v[0]}/${v[1]}`).join(", ")}${a.model != null ? ` · (mô hình đoán trước ${a.model})` : ""}`);
+      md.push(`- Listening ${U.etsBook(a.book)} Test ${a.n} (${fmtD(a.at)}): ${a.raw}/100 đúng → **${a.scaled}** điểm · ${Object.entries(byP).map(([p, v]) => `P${p} ${v[0]}/${v[1]}`).join(", ")}${a.model != null ? ` · (mô hình đoán trước ${a.model})` : ""}`);
     }
     for (const a of fr.slice(-6)) {
       const byP = {}; for (const it of a.items || []) { const p = it[2]; const x = (byP[p] = byP[p] || [0, 0, 0]); x[1]++; if (it[1]) x[0]++; x[2] += it[4] || 0; }
-      md.push(`- Reading ${a.book === "ets23" ? "ETS 2023" : "ETS 2024"} Test ${a.n} (${fmtD(a.at)}): ${a.raw}/100 đúng → **${a.scaled}** điểm, ${Math.round((a.sec || 0) / 60)} phút · ${Object.entries(byP).map(([p, v]) => `P${p} ${v[0]}/${v[1]} (${v[1] ? Math.round(v[2] / v[1]) : "?"} giây/câu)`).join(", ")}`);
+      md.push(`- Reading ${U.etsBook(a.book)} Test ${a.n} (${fmtD(a.at)}): ${a.raw}/100 đúng → **${a.scaled}** điểm, ${Math.round((a.sec || 0) / 60)} phút · ${Object.entries(byP).map(([p, v]) => `P${p} ${v[0]}/${v[1]} (${v[1] ? Math.round(v[2] / v[1]) : "?"} giây/câu)`).join(", ")}`);
     }
     const dr = ((Store.data.ets || {}).att || []).filter((a) => a.mode !== "full" && a.at >= from), drR = ((Store.data.etsR || {}).att || []).filter((a) => a.mode !== "full" && a.at >= from);
     if (dr.length || drR.length) md.push(`- Luyện lẻ trong ${periodDays} ngày: Listening ${dr.reduce((s, a) => s + (a.total || 0), 0)} câu (đúng ${pct(dr.reduce((s, a) => s + (a.raw || 0), 0), dr.reduce((s, a) => s + (a.total || 0), 0)) ?? "–"}%), Reading ${drR.reduce((s, a) => s + (a.total || 0), 0)} câu (đúng ${pct(drR.reduce((s, a) => s + (a.raw || 0), 0), drR.reduce((s, a) => s + (a.total || 0), 0)) ?? "–"}%).`);
@@ -351,13 +358,9 @@ ${FEATURES}
     }
 
     md.push(`\n## ${notes.length ? 11 : 10}. Tư vấn kỳ trước & mức làm theo\n\n${prevAdviceMd()}`);
-    md.push(`\n---\n_Hết số liệu. AI: hãy trả lời theo ${opts.dataOnly ? "hướng dẫn của Project" : "mục \"HƯỚNG DẪN CHO AI\" ở đầu file"} (báo cáo + khối \`listenpath-advice\`)._\n`);
+    md.push(`\n---\n_Hết số liệu. AI: hãy trả lời theo mục "HƯỚNG DẪN CHO AI" ở đầu file (báo cáo + khối \`listenpath-advice\`)._\n`);
     return md.join("\n");
   }
-
-  // Hướng dẫn cố định cho Project trên claude.ai (dùng 1 lần)
-  const projectInstructions = () => INSTRUCTIONS("học viên").replace(/^> \*\*Gửi AI:\*\*[\s\S]*?\n\n/m,
-    "> Đây là hướng dẫn cố định của Project. Mỗi tuần học viên sẽ gửi file \"Số liệu học tập ListenPath\"; hãy phân tích file đó theo hướng dẫn dưới đây.\n\n");
 
   function download(text, fname) {
     const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
@@ -485,27 +488,26 @@ ${FEATURES}
     if (c) {
       const st = adviceStatus(c), tt = todayTasks(c);
       if (!st.over && st.total) {
-        if (tt.length) out.push({ t: "info", x: `🤖 Gia sư AI giao (ngày ${Math.min(st.day, st.last)}/${st.last}, đã xong ${st.done}/${st.total}): <b>${esc(tt[0].title)}</b>${tt.length > 1 ? ` và ${tt.length - 1} việc khác` : ""}.${c.data.teacherNote ? " " + esc(c.data.teacherNote) : ""}`, href: tt[0].href || "#/ai", cta: tt[0].href ? "Làm ngay" : "Xem kế hoạch" });
+        if (tt.length) out.push({ t: "info", x: `🤖 Gia sư AI giao (ngày ${Math.min(st.day, st.last)}/${st.last}, đã xong ${st.done}/${st.total}): <b>${esc(tt[0].title)}</b>${tt.length > 1 ? ` và ${tt.length - 1} việc khác` : ""}.${c.data.teacherNote ? " " + esc(c.data.teacherNote) : ""}`, href: tt[0].href || "#/teacher", cta: tt[0].href ? "Làm ngay" : "Xem kế hoạch" });
         else if (st.done < st.total) out.push({ t: "good", x: `🤖 Em đã xong các việc gia sư AI giao tới hôm nay (${st.done}/${st.total}). Giỏi lắm!` });
       }
     }
     const due = exportDue();
-    if (due) out.push({ t: "warn", x: `🤖 ${due.why} — đến lúc gửi báo cáo cho <b>Gia sư AI</b> để nhận nhận xét & kế hoạch tuần mới (bấm Xuất, kéo file vào chat Claude).`, href: "#/ai", cta: "Xuất báo cáo" });
+    if (due) out.push({ t: "warn", x: `🤖 ${due.why} — đến lúc gửi báo cáo cho <b>Gia sư AI</b> để nhận nhận xét & kế hoạch tuần mới (bấm Xuất, kéo file vào chat Claude).`, href: "#/teacher", cta: "Xuất báo cáo" });
     return out;
   }
 
   // ---------------- Giao diện #/ai ----------------
   const MODEL_TIP = `<b>Sonnet</b> cho báo cáo hằng tuần (nhanh, đủ tốt) · <b>Opus</b> hằng tháng hoặc sau khi thi đề ETS full (phân tích sâu hơn).`;
-  function adviceHtml(c) {
+  function adviceHtml(c, old) {
     const d = c.data, st = adviceStatus(c), di = dayIdx(c);
     const taskRow = (p, t, i) => {
       const k = `${p.day}.${i}`, done = (c.done || {})[k];
-      return `<li class="ai-task${done ? " done" : ""}${!done && p.day < di ? " late" : ""}"><label><input type="checkbox" data-k="${k}" ${done ? "checked" : ""}> <span>${esc(t.title)}${t.min ? ` <span class="muted small">~${t.min}′</span>` : ""}</span></label>
+      return `<li class="ai-task${done ? " done" : ""}${!done && p.day < di ? " late" : ""}"><label><input type="checkbox" data-k="${k}" ${done ? "checked" : ""}${old ? " disabled" : ""}> <span>${esc(t.title)}${t.min ? ` <span class="muted small">~${t.min}′</span>` : ""}</span></label>
         ${t.href ? `<a class="chip" href="${t.href}">Mở ›</a>` : ""}${t.why ? `<div class="muted small">${esc(t.why)}</div>` : ""}</li>`;
     };
-    const dayLabel = (n) => { const t = new Date((c.start || dayStart(c.at)) + (n - 1) * DAY); return `Ngày ${n} · ${t.toLocaleDateString("vi-VN", { weekday: "short", day: "numeric", month: "numeric" })}${n === di ? " (hôm nay)" : ""}`; };
-    return html`<div class="card ai-advice">
-      <h3>🤖 Tư vấn ngày ${fmtD(c.at)}${d.model ? ` · ${d.model}` : ""}</h3>
+    const dayLabel = (n) => { const t = new Date((c.start || dayStart(c.at)) + (n - 1) * DAY); return `Ngày ${n} · ${t.toLocaleDateString("vi-VN", { weekday: "short", day: "numeric", month: "numeric" })}${!old && n === di ? " (hôm nay)" : ""}`; };
+    const body = html`${raw(old ? "" : `<h3>🤖 Tư vấn của gia sư AI · ${fmtD(c.at)}${d.model ? ` · ${esc(d.model)}` : ""}</h3>`)}
       ${raw(d.headline ? `<p class="ai-headline"><b>${esc(d.headline)}</b></p>` : "")}
       ${raw(d.overview ? `<p>${esc(d.overview)}</p>` : "")}${raw(d.progress ? `<p class="muted">📈 ${esc(d.progress)}</p>` : "")}
       <div class="ai-cols">
@@ -514,51 +516,54 @@ ${FEATURES}
       </div>
       ${raw(d.plan.length ? `<h4>🗓 Kế hoạch ${st.last} ngày — đã xong ${st.done}/${st.total} ${U.bar(st.done, st.total || 1)}</h4>
         <p class="muted small">Việc có nút "Mở" tự đánh dấu khi em vào đúng trang đó và làm ít nhất ${MIN_ACTS} câu/hoạt động; hoặc tự tích.</p>
-        ${d.plan.map((p) => `<div class="ai-day${p.day === di ? " ai-now" : ""}"><div class="ai-dlabel">${dayLabel(p.day)}</div><ul class="ai-tasks">${p.tasks.map((t, i) => taskRow(p, t, i)).join("")}</ul></div>`).join("")}` : "")}
+        ${d.plan.map((p) => `<div class="ai-day${!old && p.day === di ? " ai-now" : ""}"><div class="ai-dlabel">${dayLabel(p.day)}</div><ul class="ai-tasks">${p.tasks.map((t, i) => taskRow(p, t, i)).join("")}</ul></div>`).join("")}` : "")}
       ${raw(d.goals.length ? `<h4>🏁 Mục tiêu</h4><ul>${d.goals.map((g) => `<li>${esc(g.text)}${g.target ? ` → <b>${esc(g.target)}</b>` : ""}</li>`).join("")}</ul>` : "")}
       ${raw(d.examTips.length ? `<h4>🧠 Mẹo làm bài</h4><ul>${d.examTips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "")}
       ${raw(c.text && c.text.length > 400 ? `<details><summary class="muted small">Xem nguyên văn câu trả lời của AI</summary><pre class="ai-raw">${esc(c.text)}</pre></details>` : "")}
-    </div>`;
+`;
+    return old ? body : `<div class="card ai-advice">${body}</div>`;
   }
 
-  Views.ai = async (p, el) => {
-    const a = A(), c = currentAdvice(), le = lastExport(), due = exportDue();
-    el.innerHTML = html`<h1>🤖 Gia sư AI</h1>
-      <p class="muted">Gửi kết quả học cho AI (Claude) phân tích như một giáo viên kèm riêng: nhận xét điểm mạnh/yếu, kế hoạch 7 ngày gắn đúng bài trong web, mẹo làm bài. Web không gửi gì đi — em tự gửi file.</p>
-      ${raw(c ? adviceHtml(c) : "")}
-      <div class="card ai-steps">
-        <h3>① Xuất báo cáo ${raw(due ? `<span class="tag warn">nên gửi</span>` : "")}</h3>
-        <p class="muted small">${le ? `Lần xuất trước: ${fmtD(le.at)}.` : "Chưa xuất lần nào."} ${due ? due.why + "." : ""}</p>
-        <div class="row-wrap"><label class="small">Phân tích <select id="ai-days"><option value="14">14 ngày</option><option value="28" selected>28 ngày</option><option value="56">8 tuần</option></select> gần nhất</label></div>
-        <div class="actions"><button class="btn" id="ai-dl">⬇ Tải file cho AI (.md)</button><button class="btn ghost" id="ai-copy">📋 Sao chép nội dung</button>${raw(due ? `<button class="btn ghost" id="ai-snooze">Để sau 2 ngày</button>` : "")}</div>
-        <h3>② Gửi cho AI</h3>
-        <ol class="small"><li>Mở <b>claude.ai</b>, tạo cuộc chat mới.</li><li>Kéo thả file vừa tải vào ô chat (hoặc dán nội dung đã sao chép) rồi bấm gửi — <b>không cần gõ thêm gì</b>, file đã có sẵn hướng dẫn.</li>
-          <li>Chọn model: ${raw(MODEL_TIP)}</li></ol>
-        <details class="small"><summary>Dùng Project trên claude.ai (gọn hơn khi gửi hằng tuần)</summary>
-          <p>Tạo Project "Gia sư TOEIC", dán <b>hướng dẫn cố định</b> vào phần Instructions của Project (làm 1 lần). Mỗi tuần chỉ cần gửi file <b>chỉ số liệu</b> trong Project đó — AI nhớ cách trả lời và em xem lại được các kỳ trước.</p>
-          <div class="actions"><button class="btn ghost small-btn" id="ai-proj">📋 Sao chép hướng dẫn Project</button><button class="btn ghost small-btn" id="ai-data">⬇ Tải file chỉ số liệu</button></div></details>
-        <h3>③ Nhập tư vấn vào web</h3>
-        <p class="muted small">Sao chép <b>toàn bộ</b> câu trả lời của AI (có khối <code>listenpath-advice</code> ở cuối) rồi dán vào đây, hoặc chọn file .json / .md AI tạo.</p>
-        <textarea id="ai-in" rows="5" placeholder="Dán câu trả lời của AI vào đây…"></textarea>
-        <div class="actions"><button class="btn" id="ai-imp">📥 Nhập tư vấn</button><label class="btn ghost">📂 Chọn file<input type="file" id="ai-file" accept=".json,.md,.txt,application/json,text/plain,text/markdown" hidden></label></div>
-        <p id="ai-msg" class="small"></p>
-      </div>
-      ${raw(a.advice.length > 1 ? html`<div class="card"><h3>📚 Các kỳ tư vấn trước</h3>${raw(a.advice.slice(0, -1).reverse().map((x) => { const s = adviceStatus(x); return html`<details><summary><b>${fmtD(x.at)}</b> <span class="muted small">${x.data.model || ""} · làm ${s.done}/${s.total} việc</span></summary><p>${x.data.headline || x.data.overview}</p></details>`; }).join(""))}</div>` : "")}`;
-
-    const days = () => +$("#ai-days", el).value;
-    const fname = (kind) => `listenpath-${kind}-${(Auth.current() || {}).id || "guest"}-${U.today()}.md`;
+  // Khối "🤖 Nhờ AI nhận xét sâu" — nằm trong trang 👩‍🏫 Cô giáo (#/teacher). #/ai cũ chuyển về đó.
+  // Tư vấn AI đang hiệu lực (đặt ĐẦU trang Cô giáo — phần quan trọng nhất với học viên)
+  function adviceCard() { const c = currentAdvice(); return c ? adviceHtml(c) : ""; }
+  // Lịch sử các kỳ tư vấn trước (tối đa 30 kỳ) — bấm để xem lại đầy đủ
+  function historyHtml() {
+    const past = A().advice.slice(0, -1).reverse();
+    if (!past.length) return "";
+    return html`<div class="card"><details class="tc-book"><summary><h3>📚 Lịch sử tư vấn AI <span class="muted small">(${past.length} kỳ trước)</span></h3></summary>
+      ${raw(past.map((x) => { const s = adviceStatus(x); return html`<details class="tc-note ai-old"><summary><b>${fmtD(x.at)}</b> <span class="muted small">${x.data.model || ""} · làm ${s.done}/${s.total} việc</span><div class="small">${x.data.headline || x.data.overview || ""}</div></summary>${raw(adviceHtml(x, true))}</details>`; }).join(""))}</details></div>`;
+  }
+  function panelHtml() {
+    const c = currentAdvice(), le = lastExport(), due = exportDue(), st = c ? adviceStatus(c) : null;
+    const open = !c || due || (st && st.over);   // đang có kế hoạch còn hạn và chưa đến lúc gửi → thu gọn
+    return html`<div class="card ai-steps" id="ai"><details${open ? " open" : ""}><summary>
+        <h3>🤖 ${c ? "Gửi báo cáo mới cho AI" : "Nhờ AI (Claude) nhận xét & lập kế hoạch"} ${raw(due ? `<span class="tag warn">nên gửi</span>` : "")}</h3></summary>
+        <p class="muted small">Cô chỉ nhận xét theo luật cố định. Mỗi tuần gửi kết quả 4 tuần gần nhất cho Claude để được phân tích kỹ và giao kế hoạch 7 ngày gắn đúng bài trong web. Web không gửi gì đi — em tự gửi file.
+          ${le ? `Lần gửi trước: ${fmtD(le.at)}.` : ""} ${due ? due.why + "." : ""}</p>
+        <ol class="small ai-ol">
+          <li><b>Tải file</b>: <button class="btn small-btn" id="ai-dl">⬇ Tải file cho AI</button> <button class="btn ghost small-btn" id="ai-copy">📋 Sao chép</button>${raw(due ? ` <button class="btn ghost small-btn" id="ai-snooze">Để sau 2 ngày</button>` : "")}</li>
+          <li><b>Gửi</b>: mở <b>claude.ai</b>, chat mới, kéo file vào rồi bấm gửi — không cần gõ thêm. ${raw(MODEL_TIP)}</li>
+          <li><b>Nhập lại</b>: sao chép toàn bộ câu trả lời của AI, dán vào đây.
+            <textarea id="ai-in" rows="3" placeholder="Dán câu trả lời của AI vào đây…"></textarea>
+            <div class="actions"><button class="btn" id="ai-imp">📥 Nhập tư vấn</button><label class="btn ghost">📂 Chọn file<input type="file" id="ai-file" accept=".json,.md,.txt,application/json,text/plain,text/markdown" hidden></label></div>
+</li>
+        </ol></details><p id="ai-msg" class="small"></p>
+      </div>`;
+  }
+  function bindPanel(el, rerender) {
+    if (!$("#ai-dl", el)) return;
+    const fname = () => `listenpath-gia-su-AI-${(Auth.current() || {}).id || "guest"}-${U.today()}.md`;
     const busy = async (btn, fn) => { const t = btn.textContent; btn.disabled = true; btn.textContent = "Đang tổng hợp…"; try { await fn(); } catch (e) { console.error(e); U.toast("Lỗi: " + e.message); } finally { btn.disabled = false; btn.textContent = t; } };
-    $("#ai-dl", el).onclick = (e) => busy(e.target, async () => { download(await buildReport({ days: days() }), fname("gia-su-AI")); markExported(days()); U.toast("Đã tải file — kéo file vào chat Claude rồi bấm gửi"); });
-    $("#ai-copy", el).onclick = (e) => busy(e.target, async () => { const ok = await copy(await buildReport({ days: days() })); if (ok) { markExported(days()); U.toast("Đã sao chép — dán vào chat Claude rồi bấm gửi"); } else U.toast("Trình duyệt chặn sao chép — dùng nút Tải file"); });
-    $("#ai-data", el).onclick = (e) => busy(e.target, async () => { download(await buildReport({ days: days(), dataOnly: true }), fname("so-lieu")); markExported(days()); });
-    $("#ai-proj", el).onclick = async () => U.toast((await copy(projectInstructions())) ? "Đã sao chép hướng dẫn — dán vào Instructions của Project" : "Không sao chép được");
-    const sn = $("#ai-snooze", el); if (sn) sn.onclick = () => { A().snooze = Date.now() + 2 * DAY; Store.save(); Views.ai(p, el); };
+    $("#ai-dl", el).onclick = (e) => busy(e.target, async () => { download(await buildReport({ days: 28 }), fname()); markExported(28); U.toast("Đã tải file — kéo file vào chat Claude rồi bấm gửi"); });
+    $("#ai-copy", el).onclick = (e) => busy(e.target, async () => { const ok = await copy(await buildReport({ days: 28 })); if (ok) { markExported(28); U.toast("Đã sao chép — dán vào chat Claude rồi bấm gửi"); } else U.toast("Trình duyệt chặn sao chép — dùng nút Tải file"); });
+    const sn = $("#ai-snooze", el); if (sn) sn.onclick = () => { A().snooze = Date.now() + 2 * DAY; Store.save(); rerender(); };
     const doImport = (text) => {
       const msg = $("#ai-msg", el);
       try {
         const r = importAdvice(text);
         U.toast(r.dupe ? "Tư vấn này đã nhập rồi" : "Đã nhập tư vấn của gia sư AI");
-        Views.ai(p, el).then(() => { const m = $("#ai-msg", el); if (m && r.bad) m.textContent = `Lưu ý: ${r.bad} đường dẫn AI đưa không có trong web nên đã bỏ nút "Mở" ở việc đó.`; window.scrollTo(0, 0); });
+        Promise.resolve(rerender()).then(() => { const m = $("#ai-msg", el); if (m && r.bad) m.textContent = `Lưu ý: ${r.bad} đường dẫn AI đưa không có trong web nên đã bỏ nút "Mở" ở việc đó.`; const a = $(".ai-advice", el); if (a) a.scrollIntoView(); });
       } catch (e) { msg.className = "small bad"; msg.textContent = e.message; }
     };
     $("#ai-imp", el).onclick = () => doImport($("#ai-in", el).value);
@@ -568,7 +573,8 @@ ${FEATURES}
       if (cb.checked) cur.done[cb.dataset.k] = Date.now(); else delete cur.done[cb.dataset.k];
       Store.save(); cb.closest(".ai-task").classList.toggle("done", cb.checked);
     });
-  };
+  }
+  Views.ai = () => { location.replace("#/teacher"); };
 
-  window.AiCoach = { buildReport, projectInstructions, extractJson, sanitize, importAdvice, cleanHref, adviceStatus, todayTasks, autoTick, exportDue, teacherLines, currentAdvice };
+  window.AiCoach = { buildReport, adviceCard, historyHtml, panelHtml, bindPanel, extractJson, sanitize, importAdvice, cleanHref, adviceStatus, todayTasks, autoTick, exportDue, teacherLines, currentAdvice };
 })();

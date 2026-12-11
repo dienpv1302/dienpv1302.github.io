@@ -63,7 +63,7 @@
       <p class="muted">Quy trình khoảng <b>60 phút</b> cho một unit (hoặc một chuyên đề TOEIC): nghe như đi thi trước, sau đó mới mổ xẻ lời thoại, chép và nói theo.</p>
       ${raw(cur ? html`<div class="card guide-cur" style="--c:${b.color}">Đang áp dụng cho: <b>${b.title} · ${Content.unitWord(cur.book)} ${cur.n}: ${meta.title}</b>
         ${raw(has ? "" : `<span class="muted small"> (chưa có bài tập — chỉ nghe audio)</span>`)} · <a href="#/books">chọn unit khác</a></div>`
-        : `<div class="card guide-cur">Chưa mở unit nào. <a href="#/books">Chọn sách và unit</a> rồi quay lại trang này, hoặc làm <a href="#/placement">kiểm tra đầu vào</a> để biết nên học bài nào.</div>`)}
+        : `<div class="card guide-cur">Chưa mở unit nào. <a href="#/books">Chọn sách và unit</a> rồi quay lại trang này, hoặc làm <a href="#/ability/check">Đánh giá nhanh 20 câu</a> để biết nên học bài nào.</div>`)}
       <ol class="guide-steps">
         ${STEPS.map((s, i) => raw(html`<li class="card guide-step">
           <div class="gs-head"><span class="gs-n">${i + 1}</span><h3>${s.icon} ${s.title}</h3><span class="tag">${s.min}</span></div>
@@ -80,7 +80,7 @@
           <ul class="small"><li><b>Ngày hôm sau</b>: câu sai xuất hiện trong Sổ lỗi sai.</li>
             <li><b>Sau 4 unit</b>: làm bài Testing của nhóm đó bằng chế độ <b>⏱ Thi thử tính giờ</b>.</li>
             <li><b>Sau 7 và 30 ngày</b>: app tự hỏi lại 4 câu của unit để đo độ nhớ.</li>
-            <li><b>Mỗi 4–6 tuần</b>: làm lại <a href="#/placement">kiểm tra đầu vào</a> để xem điểm ước lượng.</li></ul></div>
+            <li><b>Mỗi 4–6 tuần</b>: làm lại <a href="#/ability/check">Đánh giá nhanh 20 câu</a> (hoặc thi 1 đề ETS) để xem điểm.</li></ul></div>
       </div>
       <div class="row2">
         <div class="card"><h3>⏰ Ít hay nhiều thời gian</h3>

@@ -68,6 +68,7 @@
       el.innerHTML = html`<h1>Ôn từ vựng</h1><div class="card center"><h2>🎉 Xong phiên ôn hôm nay!</h2>
         <p>${done.n} lượt · ${done.again} lần quên.</p>
         <p class="muted">Thẻ tiếp theo sẽ đến hạn theo lịch. Hãy quay lại vào ngày mai.</p>
+        ${raw((() => { const fc = SRS.forecast(14), mx = Math.max(1, ...fc); return `<h4>Thẻ đến hạn 14 ngày tới</h4><div class="chart">${fc.map((n, i) => `<div class="col" title="+${i} ngày: ${n} thẻ"><span class="alt" style="height:${(n / mx) * 100}%"></span></div>`).join("")}</div><div class="chart-x"><span>hôm nay</span><span>+13</span></div>`; })())}
         <a class="btn" href="#/">Về trang chủ</a> <a class="btn ghost" href="#/stats">Xem thống kê</a></div>`;
       App.updateNavBadge();
     }
