@@ -325,12 +325,8 @@ label.chk { display: inline-flex !important; flex-direction: row !important; ali
 .game-task { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .game-task h3 { margin: 0 0 6px; }
 .game-line { line-height: 2.6; }
-.gchunk { display: inline-flex; flex-direction: column; vertical-align: bottom; }
-.gchunk .gvi { display: none; font-size: .78em; color: var(--mid); font-style: italic; line-height: 1.2; }
-.show-hints .gchunk .gvi { display: block; }
+.game-task input.blank { max-width: 100%; }
 .game-task input.blank::placeholder { font-style: italic; color: var(--mid); opacity: .9; }
-/* bật gợi ý: nghĩa tiếng Việt hiện đủ phía trên ô → ẩn chữ mờ trong ô để không lặp 2 lần */
-.show-hints input.blank::placeholder { color: transparent; }
 
 /* ---------- Tài khoản, đăng nhập, chọn sách ---------- */
 .userbox { margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -573,3 +569,10 @@ h1 .cefr { font-size: .8rem; padding: 4px 8px; }
 .subnav a:hover { color: var(--ink); border-color: var(--accent); }
 .subnav a.active { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
 @media (max-width: 760px) { .subnav { flex-wrap: nowrap; } .subnav a { flex: 1; text-align: center; padding: 6px 4px; font-size: .82rem; white-space: nowrap; } }
+
+.lg-note { background: #fff6e0; border: 1px solid #f0d48a; color: #6b4e00; border-radius: 8px; padding: 8px 10px; font-size: .9rem; margin: 4px 0 8px; }
+@media (prefers-color-scheme: dark) { .lg-note { background: #3a3018; border-color: #6b5520; color: #f0d48a; } }
+
+/* Bản đồ năng lực: tiêu đề Part + nút Luyện cả Part */
+.ab-part { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ab-part .btn { font-weight: 600; }

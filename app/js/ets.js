@@ -308,7 +308,7 @@
           ${raw(rd ? rd.html : "")}</div>`;
       }).join(""))}</div></div>`;
     }).join("");
-    el.innerHTML = html`<div class="crumbs"><a href="#/practice">Luyện tập</a> › Đề ETS</div><h1>🏆 Đề ETS</h1>
+    el.innerHTML = html`<h1>🏆 Đề ETS</h1>
       <section class="today wide">
         <div class="stat"><b>${last ? last.scaled : "—"}</b><span>điểm ETS gần nhất${raw(last ? ` (${fmtDate(last.at)})` : "")}</span></div>
         <div class="stat"><b>${full.length}</b><span>lần thi full</span></div>
@@ -317,7 +317,7 @@
       ${raw(!full.length ? html`<div class="card"><h3>Bắt đầu thế nào?</h3>
         <ol class="small"><li>Thi <b>1 đề full</b> (45 phút, như thi thật) để có điểm quy đổi và chẩn đoán điểm yếu.</li>
           <li>Xem lại từng câu sai: nghe lại đoạn chứa đáp án, đọc lời thoại, chép chính tả câu đó.</li>
-          <li>Luyện điểm yếu ở tab <a href="#/ability">🧭 Năng lực</a> và luyện theo Part bên dưới; 3–4 tuần thi 1 đề mới.</li></ol>
+          <li>Luyện điểm yếu ở tab <a href="#/ability">🧭 Năng lực</a> và luyện riêng từng Part bên dưới; 3–4 tuần thi 1 đề mới.</li></ol>
         <p class="muted small">🔒 Test 9–10 của mỗi bộ được giữ lại để thi định kỳ (không xuất hiện trong luyện tập cho tới khi bạn thi full). Đề đã luyện rồi thì điểm thi lại sẽ cao hơn thực lực.</p></div>` : "")}
       ${raw(full.length ? html`<div class="row2">
         <div class="card"><h3>📈 Điểm ETS theo thời gian</h3>
@@ -334,10 +334,11 @@
           <p class="small">Luyện các câu giọng này, chép chính tả câu chứa đáp án.</p><a class="btn small-btn" href="#/ets/drill/acc/${k}">Luyện giọng này ›</a></div>`).join(""))}
         <div class="actions"><a class="btn" href="#/ability">🧭 Luyện kỹ năng yếu ›</a>${raw(its.length ? `<a class="btn ghost" href="#/ets/drill/wrong/1">📒 Làm lại câu ETS từng sai</a>` : "")}<a class="btn ghost" href="#/ets/vocab">📚 Từ vựng ETS</a></div>
         <p class="muted small">Chẩn đoán theo từng dạng câu (Wh-, Yes/No, hàm ý, biểu đồ…) và bài luyện vừa sức nằm ở tab Năng lực.</p></div>`)}
-      <div class="card"><h3>Luyện theo Part (trộn mọi đề)</h3>
+      <div class="card"><h3>🎯 Luyện riêng từng Part</h3>
+        <p class="small">Chỉ luyện 1 Part, câu lấy từ nhiều đề khác nhau (không cần làm cả đề). Ví dụ chọn Part 2 → 10 câu hỏi – đáp lấy từ nhiều đề.</p>
         <div class="et-sh"><span>🎧 Listening</span></div><div class="actions">${raw([1, 2, 3, 4].map((pp) => `<a class="btn ghost" href="#/ets/drill/part/${pp}">${PARTN[pp]}</a>`).join(""))}</div>
         ${raw(window.EtsR && EtsR.IDX.length ? html`<div class="et-sh"><span>📖 Reading</span></div><div class="actions">${raw([5, 6, 7].map((pp) => `<a class="btn ghost" href="#/ets/r/drill/${pp}">${EtsR.PARTN[pp]}</a>`).join(""))}</div>` : "")}
-        <p class="muted small">Chọn câu chưa làm trước, rồi tới câu từng sai, từ các đề không bị khoá. Part 3/4 có bước đọc trước câu hỏi như phòng thi. Reading: Part 5 20 câu, Part 6 4 đoạn, Part 7 6 bài.</p>
+        <p class="muted small">App ưu tiên câu bạn chưa làm, sau đó tới câu từng sai; không lấy Test 9–10 đang giữ để thi định kỳ. Part 3/4 có bước đọc trước câu hỏi như phòng thi. Mỗi lượt: Listening khoảng 10 câu (Part 3/4 gồm 3–4 đoạn, mỗi đoạn 3 câu); Reading: Part 5 20 câu, Part 6 4 đoạn, Part 7 6 bài.</p>
         <label class="small"><input type="checkbox" id="ets-rsv" ${E().reserve ? "checked" : ""}> Giữ Test 9–10 mỗi bộ để thi định kỳ (không dùng khi luyện)</label></div>
       ${raw(books)}
       ${raw(window.EtsR ? EtsR.overviewHtml() : "")}`;
@@ -737,7 +738,7 @@
       SRS.setEnabled("ets", "vocab", true); Store.save(); App.updateNavBadge(); U.toast(`Đã thêm ${vs.length} từ vào ôn thẻ`);
     };
     el.innerHTML = html`<div class="crumbs"><a href="#/ets">Đề ETS</a> › Từ vựng</div><h1>📚 Từ vựng ETS hay gặp</h1>
-      <div class="card"><p class="small">Gom từ phần từ vựng của ${Object.keys(tests).length} đề, xếp theo số đề có từ đó. Thẻ thêm vào được ôn trong mục 🧠 Từ vựng (FSRS).</p>
+      <div class="card"><p class="small">Gom từ phần từ vựng của ${Object.keys(tests).length} đề, xếp theo số đề có từ đó. Thẻ thêm vào được ôn trong mục 🔁 Ôn tập › 🧠 Thẻ từ vựng (FSRS).</p>
         <div class="actions"><input id="ev-q" placeholder="Tìm từ hoặc nghĩa…" style="flex:1"><button class="btn" id="ev-top">+ Thêm 50 từ hay gặp nhất</button></div>
         <div id="ev-list"></div></div>`;
     $("#ev-q", el).oninput = (e) => draw(e.target.value);

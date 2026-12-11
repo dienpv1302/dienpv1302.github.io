@@ -128,10 +128,6 @@
     $$("[data-check-cloze]", body).forEach((btn) => (btn.onclick = () => checkCloze(btn.closest(".cloze-task"), u, book, n)));
     $$("[data-check-game]", body).forEach((btn) => (btn.onclick = () => checkGame(btn.closest(".game-task"), u, book, n)));
     $$("[data-reset-game]", body).forEach((btn) => (btn.onclick = () => resetGame(btn.closest(".game-task"))));
-    $$("[data-hint-game]", body).forEach((btn) => (btn.onclick = () => {
-      const box = btn.closest(".game-task"); box.classList.toggle("show-hints");
-      btn.textContent = box.classList.contains("show-hints") ? "Ẩn gợi ý tiếng Việt" : "Hiện gợi ý tiếng Việt";
-    }));
     $$("[data-toggle-vi]", body).forEach((btn) => (btn.onclick = () => {
       Store.setSetting("showVi", Store.settings.showVi === false);
       body.classList.toggle("hide-vi", Store.settings.showVi === false);
@@ -275,10 +271,10 @@
     return html`<div class="game-task" data-sec="${s.id}">
       <h3>🧠 Trò chơi tư duy <span class="muted small">Nói to rồi gõ cụm tiếng Anh thay cho phần tiếng Việt (ô có chữ nghiêng).</span></h3>
       ${s.game.map(([sp, text]) => raw(html`<p class="cloze-line game-line">${raw(sp ? `<b>${esc(sp)}:</b> ` : "")}${raw(gameParts(text).map((p) => p.ans
-        ? html`<span class="gchunk"><span class="gvi">${p.vi}</span><input class="blank" data-ans="${p.ans.join("\u0001")}" placeholder="${p.vi}" style="width:${Math.max(6, Math.max(...p.ans.map((a) => a.length)) + 2)}ch" autocomplete="off" spellcheck="false"></span>`
+        // ô đủ rộng để hiện trọn nghĩa tiếng Việt (chữ mờ) lẫn đáp án tiếng Anh; rê chuột vẫn xem được nghĩa sau khi đã gõ
+        ? html`<input class="blank" data-ans="${p.ans.join("\u0001")}" placeholder="${p.vi}" title="${p.vi}" style="width:${Math.min(42, Math.max(6, p.vi.length + 3, ...p.ans.map((a) => a.length + 2)))}ch" autocomplete="off" spellcheck="false">`
         : esc(p.t)).join(""))}</p>`))}
       <div class="task-foot"><button class="btn" data-check-game>Kiểm tra</button><button class="btn ghost" data-reset-game>Làm lại</button>
-        <button class="btn ghost" data-hint-game>Hiện gợi ý tiếng Việt</button>
         <span class="score">${prev ? (prev.ok ? "Lần trước: đúng hết" : "Lần trước: còn sai") : ""}</span></div>
     </div>`;
   }

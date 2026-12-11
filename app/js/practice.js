@@ -1,5 +1,6 @@
-// Tab "Luyện tập": kiểm tra đầu vào (ước lượng điểm), Sổ lỗi sai + ôn bài cũ (độ nhớ 7/30 ngày),
-// Phản xạ Part 2 (nghe câu hỏi → chọn câu đáp), Thi thử tính giờ (nghe liên tục, không xem lời, không nghe lại).
+// Ôn tập › Sổ lỗi sai + ôn bài cũ (độ nhớ 7/30 ngày); kiểm tra đầu vào (ước lượng điểm, mở từ Lộ trình / Năng lực),
+// Thi thử tính giờ bài Testing / chuyên đề TOEIC (nghe liên tục, không xem lời, không nghe lại; mở từ trang bài).
+// (Phản xạ Part 2 đã bỏ 2026-12-11: trùng với luyện Part 2 đề ETS — câu thật, phương án A/B/C bằng audio.)
 (function () {
   const { html, raw, esc, $, $$ } = U;
   let RUN = 0; // mỗi lần mở trang tăng lên → vòng phát audio cũ tự dừng
@@ -65,39 +66,8 @@
   // =====================================================================
   // Trang tổng hợp
   // =====================================================================
-  Views.practice = async (p, el) => {
-    await Content.loadAll(); Insight.index();
-    const pl = Store.data.placement.filter((x) => x.src !== "ets-cat").slice(-1)[0]; // chỉ bài kiểm tra đầu vào (Đánh giá nhanh ghi chung danh sách)
-    const due = Insight.relistenDue().length, ret = Insight.retentionDue().length;
-    const active = Object.values(Store.data.relisten).filter((m) => !m.done).length;
-    const grad = Object.values(Store.data.relisten).filter((m) => m.done).length;
-    const dr = Insight.sumDays(0, Date.now() + 864e5);
-    const est = Insight.currentEstimate();
-    const lastExam = (book, key) => Store.data.exams.filter((e) => e.book === book && String(e.key) === String(key)).slice(-1)[0];
-    const examChips = Content.books.map((b) => {
-      const list = b.kind === "topics" ? b.units.filter((u) => Content.hasContent(b.id, u.n)).map((u) => ["unit", u.n, "CĐ" + u.n])
-        : b.tests.filter((t) => Content.hasTest(b.id, t.n)).map((t) => ["test", t.n, "T" + t.n]);
-      if (!list.length) return "";
-      return html`<div class="exam-row"><b style="color:${b.color}">${b.title}</b> ${raw(list.map(([kind, n, lab]) => {
-        const e = lastExam(b.id, kind === "test" ? "T" + n : n);
-        return html`<a class="chip ${e ? (e.ok / e.total >= 0.8 ? "good" : "") : ""}" href="#/exam/${b.id}/${kind}/${n}">${lab}${raw(e ? ` <b>${Math.round((e.ok / e.total) * 100)}%</b>` : "")}</a>`;
-      }).join(""))}</div>`;
-    }).join("");
-    // Tab Luyện tập = ôn & luyện hằng ngày bằng bài sách. Đo trình độ / luyện kỹ năng ở tab Năng lực; thi đề thật ở tab Đề ETS;
-    // báo cáo tuần ở Tiến độ › Thống kê; cách học ở nút 💡 trong từng unit.
-    el.innerHTML = html`<h1>🎯 Luyện tập</h1>
-      <p class="muted">Ôn lại câu từng sai và luyện phản xạ bằng bài trong sách. Đo trình độ và luyện theo kỹ năng ở tab <a href="#/ability">🧭 Năng lực</a>; thi đề thật ở tab <a href="#/ets">🏆 Đề ETS</a>.</p>
-      <a class="card action continue" href="#/relisten"><h3>📒 Sổ lỗi sai & ôn bài cũ ${raw(due + ret ? `<span class="badge">${due + ret}</span>` : "")}</h3>
-        <p>${due + ret ? html`<b>${due}</b> câu đến hạn ôn · <b>${ret}</b> bài cần kiểm tra lại độ nhớ — làm trước khi học bài mới.` : "Hôm nay chưa có gì đến hạn ôn."}</p>
-        <p class="muted small">Đang theo dõi ${active} câu · đã thuộc ${grad} câu (ôn đúng 5 lần: hôm sau → 3 → 7 → 21 → 60 ngày).</p></a>
-      <a class="card action" href="#/reflex"><h3>⚡ Phản xạ Part 2</h3>
-        <p>Nghe 1 câu hỏi → chọn câu đáp đúng trong vài giây.</p>
-        <p class="muted small">${dr.p2 ? `Đã làm ${dr.p2} câu · đúng ${pctTxt(dr.p2Ok, dr.p2)}` : "Chưa làm"}</p></a>
-      <div class="card"><h3>⏱ Thi thử tính giờ (bài trong sách)</h3>
-        <p class="muted small">Bài Testing của Tactics và chuyên đề TOEIC: audio phát liên tục như phòng thi, không xem lời thoại, không nghe lại; hết giờ tự nộp. Câu sai được đưa vào Sổ lỗi sai.</p>
-        ${raw(examChips)}</div>
-      <p class="muted small">Bài kiểm tra đầu vào theo sách Tactics (14 đoạn nghe, ~15 phút) để chọn cấu hình lộ trình: <a href="#/placement">${pl ? `làm lại (lần trước ≈ ${pl.est})` : "làm bài"}</a> — hoặc dùng <a href="#/ability/check">Đánh giá nhanh</a> ở tab Năng lực.</p>`;
-  };
+  // Trang tổng hợp "Luyện tập" cũ đã gộp vào menu Ôn tập / Luyện đề (2026-12-11): đường dẫn cũ chuyển sang Sổ lỗi sai.
+  Views.practice = async () => { location.replace("#/relisten"); };
 
   // =====================================================================
   // Kiểm tra đầu vào
@@ -169,7 +139,7 @@
           ${raw(PLACE.map(([bk]) => acc[bk] ? html`<div class="skill"><span>${LEVEL_NAME[bk]}</span>${raw(U.bar(acc[bk][0], acc[bk][1]))}<span class="muted small">${acc[bk][0]}/${acc[bk][1]}</span></div>` : "").join(""))}
           <p class="muted small">${pr.note}</p>
           <p class="muted small">Ước lượng thô từ ${res.length} câu (mô hình có tính xác suất đoán). Sai số có thể ±60 điểm; làm lại sau 4–6 tuần để theo dõi tiến bộ.</p>
-          <div class="actions"><a class="btn" href="#/plan/placement">Tạo lộ trình theo kết quả này ›</a><a class="btn ghost" href="#/practice">Về Luyện tập</a></div></div>
+          <div class="actions"><a class="btn" href="#/plan/placement">Tạo lộ trình theo kết quả này ›</a><a class="btn ghost" href="#/ets">Về Luyện đề</a></div></div>
         <div class="card"><h3>Đáp án</h3>${raw(res.map((r) => {
           const q = r.q, ans = q.type === "tf" ? (q.ans ? "True" : "False") : q.opts[q.ans];
           return html`<p class="small ${r.ok ? "good-text" : "bad-text"}">${r.ok ? "✓" : "✗"} <span class="muted">${where(q)}</span> · ${q.label} → <b>${ans}</b></p>`;
@@ -209,7 +179,7 @@
         <p class="muted">Đang theo dõi ${all.filter((m) => !m.done).length} câu${raw(next ? ` · câu kế tiếp đến hạn ${new Date(next.due).toLocaleString("vi-VN")}` : "")} · đã thuộc ${all.filter((m) => m.done).length} câu.</p>
         <p class="muted small">Câu trả lời sai và câu chép chính tả dưới 70% được tự đưa vào sổ, ôn lại sau hôm sau → 3 → 7 → 21 → 60 ngày. Unit làm xong (≥ 90% câu) được kiểm tra lại độ nhớ sau 7 và 30 ngày.</p>
         ${raw(rs.r7.n ? html`<p>Độ nhớ sau 7 ngày: <b>${Math.round(rs.r7.avg * 100)}%</b> (lúc học ${Math.round(rs.r7.base * 100)}%)${raw(rs.r30.n ? html` · sau 30 ngày: <b>${Math.round(rs.r30.avg * 100)}%</b>` : "")}</p>` : "")}
-        <a class="btn ghost" href="#/practice">‹ Luyện tập</a></div>`;
+        <a class="btn ghost" href="#/review">🧠 Ôn thẻ từ vựng</a></div>`;
       return;
     }
     let i = -1, okN = 0;
@@ -218,7 +188,7 @@
       if (i >= queue.length) {
         el.innerHTML = html`<h1>📒 Xong phiên ôn</h1><div class="card"><p>Đúng <b>${okN}/${queue.length}</b>.</p>
           <p class="muted small">Câu đúng được hẹn ôn lại xa hơn; câu sai quay lại sau nửa ngày.</p>
-          <a class="btn" href="#/practice">Về Luyện tập</a> <a class="btn ghost" href="#/relisten">Ôn tiếp</a></div>`;
+          <a class="btn" href="#/review">🧠 Ôn thẻ từ vựng</a> <a class="btn ghost" href="#/relisten">Ôn tiếp</a></div>`;
         return;
       }
       const it = queue[i];
@@ -287,115 +257,6 @@
   };
 
   // =====================================================================
-  // Phản xạ Part 2: nghe câu hỏi → chọn câu đáp (A/B/C)
-  // =====================================================================
-  function p2Pool() {
-    const pool = [];
-    for (const b of Content.books) for (const u of [...b.units.map((x) => Content.get(b.id, x.n)), ...b.tests.map((t) => Content.getTest(b.id, t.n))]) {
-      if (!u) continue;
-      for (const s of u.sections) {
-        if (!s.track || s.kind === "pron") continue;
-        for (const it of s.script || []) for (let k = 0; k + 1 < it.lines.length; k++) {
-          const a = it.lines[k], r = it.lines[k + 1];
-          if (!/\?\s*$/.test(a.text) || !a.sp || !r.sp || a.sp === r.sp) continue;
-          if (a.start == null || r.start == null || !(a.end > a.start) || !(r.end > r.start)) continue;
-          const na = a.text.split(/\s+/).length, nr = r.text.split(/\s+/).length;
-          if (na < 3 || na > 18 || nr < 2 || nr > 20) continue;
-          pool.push({ book: b.id, unit: `${b.id}:${u.unit ?? "T" + u.test}`, q: a, r });
-        }
-      }
-    }
-    return pool;
-  }
-  Views.reflex = async (p, el) => {
-    await Content.loadAll();
-    const token = ++RUN;
-    const pool = p2Pool();
-    const S = (Store.data.reflexUI = Store.data.reflexUI || { book: "all", mode: "text", n: 10 });
-    const setup = () => {
-      const cnt = (bk) => pool.filter((x) => bk === "all" || x.book === bk).length;
-      el.innerHTML = html`<h1>⚡ Phản xạ Part 2</h1>
-        <div class="card form">
-          <p>Giống TOEIC Part 2: nghe <b>1 câu hỏi</b>, chọn câu đáp phù hợp nhất trong 3 lựa chọn — phải trả lời trong vài giây.
-            Câu hỏi và câu đáp lấy từ hội thoại thật của các sách (${pool.length} cặp).</p>
-          <label>Nguồn <select id="x-book">${raw([["all", "Tất cả"], ...Content.books.map((b) => [b.id, b.title])].map(([v, l]) => `<option value="${v}" ${S.book === v ? "selected" : ""}>${esc(l)} (${cnt(v)})</option>`).join(""))}</select></label>
-          <label>Cách hiện lựa chọn <select id="x-mode"><option value="text" ${raw(S.mode === "text" ? "selected" : "")}>Chữ (dễ hơn)</option>
-            <option value="audio" ${raw(S.mode === "audio" ? "selected" : "")}>Nghe A/B/C bằng audio (giống đề thi)</option></select></label>
-          <label>Số câu <input type="number" id="x-n" min="5" max="30" value="${S.n}"></label>
-          <button class="btn big" id="x-go">Bắt đầu</button></div>`;
-      $("#x-go", el).onclick = () => {
-        S.book = $("#x-book", el).value; S.mode = $("#x-mode", el).value; S.n = Math.max(5, Math.min(30, +$("#x-n", el).value || 10)); Store.save();
-        run();
-      };
-    };
-    const run = () => {
-      const src = pool.filter((x) => S.book === "all" || x.book === S.book);
-      if (src.length < 4) return U.toast("Không đủ câu cho nguồn này");
-      const qs = U.shuffle(src).slice(0, S.n);
-      let i = -1, ok = 0;
-      const next = async () => {
-        i++;
-        if (i >= qs.length) {
-          el.innerHTML = html`<h1>⚡ Kết quả</h1><div class="card result-big"><div><b>${ok}/${qs.length}</b><span>câu đúng</span></div></div>
-            <div class="card"><a class="btn" href="#/reflex">Làm lượt mới</a> <a class="btn ghost" href="#/practice">Về Luyện tập</a></div>`;
-          return;
-        }
-        const x = qs[i];
-        const others = U.shuffle(pool.filter((y) => y.unit !== x.unit && y.r.text !== x.r.text)).slice(0, 2);
-        const opts = U.shuffle([{ ln: x.r, good: true }, ...others.map((o) => ({ ln: o.r, good: false }))]);
-        el.innerHTML = html`<h1>⚡ Phản xạ Part 2 <span class="muted small">${i + 1}/${qs.length} · đúng ${ok}</span></h1>
-          <div class="progress"><span style="width:${(i / qs.length) * 100}%"></span></div>
-          <div class="card reflex">
-            <p class="muted small" id="x-status">Nghe câu hỏi…</p>
-            <div class="reflex-opts">${raw(opts.map((o, k) => html`<button class="btn ghost ropt" data-k="${k}" disabled><b>${String.fromCharCode(65 + k)}</b>
-              <span class="rtext ${S.mode === "audio" ? "hidden" : ""}">${o.ln.text}</span></button>`).join(""))}</div>
-            <div class="timer"><span id="x-timer"></span></div>
-            <div id="x-fb"></div>
-            <div class="task-foot"><button class="btn ghost" id="x-replay">▶ Nghe lại câu hỏi</button><button class="btn" id="x-next" disabled>Tiếp ›</button></div></div>`;
-        let answeredK = null, timer = null;
-        const finish = (k) => {
-          if (answeredK != null) return; answeredK = k; clearInterval(timer); RUN === token && Player.stop();
-          const good = k != null && opts[k].good; if (good) ok++;
-          const d = Store.day(); d.p2 = (d.p2 || 0) + 1; if (good) d.p2Ok = (d.p2Ok || 0) + 1;
-          Store.log("p2", x.q.id, good);
-          $$(".ropt", el).forEach((b, j) => { b.disabled = true; b.classList.add(opts[j].good ? "right" : j === k ? "wrong" : "dim"); $(".rtext", b).classList.remove("hidden"); });
-          $("#x-fb", el).innerHTML = html`<p class="${good ? "good-text" : "bad-text"}">${good ? "✓ Đúng" : k == null ? "⏰ Hết giờ" : "✗ Chưa đúng"}</p>
-            <p><b>${x.q.sp}:</b> ${x.q.text}${raw(x.q.vi ? html` <span class="muted small">(${x.q.vi})</span>` : "")}<br><b>${x.r.sp}:</b> ${x.r.text}</p>`;
-          $("#x-next", el).disabled = false; $("#x-next", el).focus();
-        };
-        $$(".ropt", el).forEach((b) => (b.onclick = () => finish(+b.dataset.k)));
-        $("#x-next", el).onclick = () => next();
-        $("#x-replay", el).onclick = () => playWait(x.q._sec.track, x.q.start, x.q.end, "Part 2", token);
-        await playWait(x.q._sec.track, x.q.start, x.q.end, "Part 2 · câu hỏi", token);
-        if (S.mode === "audio") for (let k = 0; k < opts.length && answeredK == null && token === RUN; k++) {
-          $("#x-status", el).textContent = `Lựa chọn ${String.fromCharCode(65 + k)}…`;
-          $$(".ropt", el)[k].classList.add("speaking");
-          await sleep(400);
-          await playWait(opts[k].ln._sec.track, opts[k].ln.start, opts[k].ln.end, "Part 2 · " + String.fromCharCode(65 + k), token);
-          $$(".ropt", el)[k]?.classList.remove("speaking");
-        }
-        if (token !== RUN || answeredK != null) return;
-        $$(".ropt", el).forEach((b) => (b.disabled = false));
-        let left = S.mode === "audio" ? 6 : 8;
-        $("#x-status", el).textContent = "Chọn câu đáp phù hợp nhất (phím A/B/C hoặc 1/2/3)";
-        $("#x-timer", el).textContent = left + "s";
-        timer = setInterval(() => { left--; if ($("#x-timer", el)) $("#x-timer", el).textContent = left + "s"; if (left <= 0) finish(null); }, 1000);
-      };
-      next();
-    };
-    const onKey = (e) => {
-      if (!location.hash.startsWith("#/reflex") || e.target.matches("input, select, textarea")) return;
-      const k = { a: 0, b: 1, c: 2, 1: 0, 2: 1, 3: 2 }[e.key.toLowerCase()];
-      const btn = k != null ? $$(".ropt", el)[k] : null;
-      if (btn && !btn.disabled) btn.click();
-      else if (e.key === "Enter" && $("#x-next", el) && !$("#x-next", el).disabled) $("#x-next", el).click();
-    };
-    document.addEventListener("keydown", onKey);
-    setup();
-    return () => { RUN++; Player.stop(); document.removeEventListener("keydown", onKey); };
-  };
-
-  // =====================================================================
   // Thi thử tính giờ
   // =====================================================================
   Views.exam = async ({ book, kind, n }, el) => {
@@ -417,7 +278,7 @@
     const total = Math.round(segs.reduce((a, x) => a + (x.end - x.start), 0) + 20);
     const title = kind === "test" ? `${b.title} · Testing ${n}` : `${b.title} · ${Content.unitWord(book)} ${n}`;
     const back = kind === "test" ? `#/book/${book}/test/${n}` : `#/book/${book}/unit/${n}`;
-    el.innerHTML = html`<div class="crumbs"><a href="#/practice">Luyện tập</a> › Thi thử › ${title}</div>
+    el.innerHTML = html`<div class="crumbs"><a href="#/books">Sách</a> › Thi thử › ${title}</div>
       <h1>⏱ Thi thử: ${title}</h1>
       <div class="card"><p>${qs.length} câu · audio khoảng <b>${Math.ceil(total / 60)} phút</b>, phát liên tục ${secs.length} phần.</p>
         <ul class="small"><li>Đọc trước câu hỏi trong lúc chờ. Không xem lời thoại, không nghe lại, không tua.</li>

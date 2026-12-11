@@ -34,7 +34,6 @@
     [/^guide\/(\w+)\/(\d+)$/, "guide", ["book", "n"]],
     [/^placement$/, "placement"],
     [/^relisten$/, "relisten"],
-    [/^reflex$/, "reflex"],
     [/^exam\/(\w+)\/(unit|test)\/(\d+)$/, "exam", ["book", "kind", "n"]],
     [/^toeic\/(\d+)$/, "toeic", ["n"]],
     [/^book\/(\w+)\/secret\/(\d+)$/, "secret", ["book", "n"]],
@@ -43,7 +42,8 @@
     [/^settings$/, "settings"],
   ];
   const SUBNAV = [
-    [["#/practice", "🎯 Luyện tập"], ["#/ets", "🏆 Đề ETS"], ["#/ability", "🧭 Năng lực"]],
+    [["#/review", "🧠 Thẻ từ vựng"], ["#/relisten", "📒 Sổ lỗi sai & bài cũ"]],
+    [["#/ets", "🏆 Đề ETS"], ["#/ability", "🧭 Năng lực"]],
     [["#/stats", "📊 Thống kê"], ["#/plan", "📅 Lộ trình"], ["#/teacher", "👩‍🏫 Cô giáo"]],
   ];
   async function route() {
@@ -58,9 +58,12 @@
     if (!Auth.current()) { document.body.classList.add("logged-out"); return Views.login({}, el); }
     el.innerHTML = `<div class="loading">Đang tải…</div>`;
     const seg = path.split("/")[0];
-    // Menu 5 mục: Hôm nay · Sách · Luyện tập (Luyện tập, Đề ETS, Năng lực) · Từ vựng · Tiến độ (Thống kê, Lộ trình, Cô giáo)
-    const top = !path ? "#/" : seg === "book" || seg === "books" ? "#/books"
-      : ["practice", "placement", "relisten", "reflex", "exam", "guide", "ets", "ability"].includes(seg) ? "#/practice"
+    // Menu 5 mục theo việc người học làm:
+    //   Hôm nay · Sách (bài học, Cách học, thi thử bài sách) · Ôn tập (Thẻ từ vựng, Sổ lỗi sai & bài cũ)
+    //   · Luyện đề (Đề ETS, Năng lực, kiểm tra đầu vào) · Tiến độ (Thống kê, Lộ trình, Cô giáo)
+    const top = !path ? "#/" : ["book", "books", "guide", "exam"].includes(seg) ? "#/books"
+      : ["review", "relisten", "practice"].includes(seg) ? "#/review"
+      : ["ets", "ability", "placement"].includes(seg) ? "#/ets"
       : ["stats", "plan", "teacher"].includes(seg) ? "#/stats" : "#/" + seg;
     $$(".nav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === top));
     try {
@@ -81,11 +84,11 @@
 
   function updateNavBadge() {
     const st = SRS.stats(Content.allVocab().filter((v) => SRS.isEnabled(v.book, v.unit)));
-    const n = st.due + st.learning + st.newToday;
+    // badge Ôn tập = thẻ từ đến hạn + mục Sổ lỗi sai / kiểm tra độ nhớ đến hạn
+    const m = window.Insight ? Insight.relistenDue().length + Insight.retentionDue().length : 0;
+    const n = st.due + st.learning + st.newToday + m;
     const b = $("#nav-review-badge");
-    if (b) { b.textContent = n || ""; b.style.display = n ? "" : "none"; }
-    const pb = $("#nav-practice-badge");
-    if (pb && window.Insight) { const m = Insight.relistenDue().length + Insight.retentionDue().length; pb.textContent = m || ""; pb.style.display = m ? "" : "none"; }
+    if (b) { b.textContent = n || ""; b.style.display = n ? "" : "none"; b.title = `${st.due + st.learning + st.newToday} thẻ từ · ${m} mục Sổ lỗi sai`; }
   }
   window.App = { route, updateNavBadge };
 
@@ -146,7 +149,7 @@
           <p>${st.due + st.learning} thẻ đến hạn · ${st.newToday} thẻ mới hôm nay</p>
           <p class="muted small">${st.total} thẻ đã học · ${st.mature} thẻ đã nhớ lâu (≥ 21 ngày)</p>
         </a>
-        <a class="card action" href="#/practice"><h3>🎯 Luyện tập</h3><p>Sổ lỗi sai · Phản xạ Part 2 · thi thử tính giờ · kiểm tra đầu vào</p></a>
+        <a class="card action" href="#/ets"><h3>🏆 Luyện đề</h3><p>Đề ETS 2023 · 2024 (thi, luyện từng Part) · luyện theo năng lực</p></a>
       </section>
       <a class="card action" href="${last ? `#/guide/${last.book}/${last.n}` : "#/guide"}"><h3>💡 Cách học 1 unit hiệu quả</h3>
         <p class="muted small">8 bước, khoảng 60 phút: nghe như đi thi → xem lời thoại → chép chính tả → shadowing → ôn lại đúng lúc.</p></a>
@@ -293,7 +296,6 @@
           <div class="stat"><b>${R.cur.dict ? pct(R.cur.dictOk, R.cur.dict) + "%" : "—"}</b><span>câu chép đúng 100% (${R.cur.dict})</span></div>
           <div class="stat"><b>${R.cur.playLines ? (R.cur.plays / R.cur.playLines).toFixed(1) : "—"}${raw(R.prev.playLines && R.cur.playLines ? delta(-(R.cur.plays / R.cur.playLines).toFixed(1), -(R.prev.plays / R.prev.playLines).toFixed(1), (x) => x.toFixed(1)) : "")}</b><span>lần nghe / câu</span></div>
           <div class="stat"><b>${R.cur.relisten ? pct(R.cur.relistenOk, R.cur.relisten) + "%" : "—"}</b><span>ôn lỗi sai (${R.cur.relisten})</span></div>
-          <div class="stat"><b>${R.cur.p2 ? pct(R.cur.p2Ok, R.cur.p2) + "%" : "—"}</b><span>phản xạ Part 2 (${R.cur.p2})</span></div>
         </div>
         <div class="row3">
           <div><h4>💪 Điểm mạnh</h4>${raw(R.strengths.length ? R.strengths.map((g) => html`<p class="small">✓ ${g.label} <b>${Math.round(g.acc * 100)}%</b> <span class="muted">(${g.n} câu)</span></p>`).join("") : `<p class="muted small">Cần thêm dữ liệu (≥ 5 câu mỗi nhóm trong 4 tuần).</p>`)}</div>
@@ -343,7 +345,7 @@
           <p class="muted small"><a href="#/relisten">Mở Sổ lỗi sai ›</a></p></div>
         <div class="card"><h3>Thi thử gần đây</h3>
           ${raw(S.exams.length ? S.exams.slice(-8).reverse().map((e) => { const b = Content.book(e.book); return html`<div class="skill"><span>${b ? b.title : e.book} · ${String(e.key)[0] === "T" ? "Testing " + String(e.key).slice(1) : Content.unitWord(e.book) + " " + e.key}</span>${raw(bar(e.ok, e.total))}<span class="muted small">${e.ok}/${e.total} · ${new Date(e.at).toLocaleDateString("vi-VN")}</span></div>`; }).join("")
-            : `<p class="muted">Chưa thi thử. <a href="#/practice">Luyện tập ›</a></p>`)}</div>
+            : `<p class="muted">Chưa thi thử. Mở bài Testing hoặc chuyên đề TOEIC rồi bấm ⏱ Thi thử.</p>`)}</div>
       </div>
 
       <div class="row2">
@@ -414,7 +416,7 @@
         <h3>Phím tắt</h3>
         <p><kbd>Ctrl</kbd>+<kbd>Space</kbd> nghe lại đoạn · <kbd>Ctrl</kbd>+<kbd>.</kbd> phát/dừng · <kbd>Ctrl</kbd>+<kbd>←</kbd> lùi 3 giây ·
         <kbd>Enter</kbd> kiểm tra / sang câu sau (chép chính tả, shadowing) · Chép chính tả: <kbd>Ctrl</kbd>+<kbd>↓</kbd> (hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) câu sau, <kbd>Ctrl</kbd>+<kbd>↑</kbd> câu trước ·
-        Shadowing: <kbd>←</kbd>/<kbd>→</kbd> câu trước/sau · Phản xạ Part 2: <kbd>A</kbd>/<kbd>B</kbd>/<kbd>C</kbd> · Ôn thẻ: <kbd>Space</kbd> lật thẻ, <kbd>1</kbd>–<kbd>4</kbd> chấm điểm.
+        Shadowing: <kbd>←</kbd>/<kbd>→</kbd> câu trước/sau · Ôn thẻ: <kbd>Space</kbd> lật thẻ, <kbd>1</kbd>–<kbd>4</kbd> chấm điểm.
         Khi đang thi, các phím nghe lại / tua bị khoá.</p>
       </div>`;
     $("#a-change", el).onclick = () => {
@@ -456,6 +458,7 @@
 
   // ---------------- Đăng nhập ----------------
   Views.login = async (p, el) => {
+    const expired = Auth.takeExpired();
     el.innerHTML = html`<div class="login">
       <div class="card login-card">
         <div class="login-logo">🎧</div>
@@ -464,12 +467,13 @@
         <form id="lg-form" autocomplete="on">
           <label>Tài khoản <input type="text" id="lg-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
           <label>Mật khẩu <input type="password" id="lg-pass" autocomplete="current-password" required></label>
+          ${raw(expired ? html`<div class="lg-note" id="lg-expired">⏰ Phiên đăng nhập đã quá 24 giờ — vui lòng đăng nhập lại. Tiến độ học vẫn được giữ nguyên.</div>` : "")}
           <div class="lg-err" id="lg-err"></div>
           <button class="btn big" type="submit" id="lg-btn">Đăng nhập</button>
         </form>
         <p class="muted small">Tiến độ học lưu riêng theo từng tài khoản trên trình duyệt này.</p>
       </div></div>`;
-    $("#lg-user", el).focus();
+    if (expired) { $("#lg-user", el).value = expired; $("#lg-pass", el).focus(); } else $("#lg-user", el).focus();
     $("#lg-form", el).onsubmit = (e) => {
       e.preventDefault();
       $("#lg-btn", el).disabled = true; $("#lg-err", el).textContent = "";
@@ -492,5 +496,9 @@
     if (!Content.books.length) { $("#view").innerHTML = `<div class="card error">Không tải được danh mục sách (thiếu file app/data/manifest.js). Hãy chép lại đầy đủ thư mục app/ của web.</div>`; return; }
     await Content.loadAll();
     route();
+    // phiên quá 24 giờ trong lúc đang mở web → về màn đăng nhập (đợi làm xong bài thi nếu đang thi)
+    const checkSession = () => { if (!Auth.current() && !document.body.classList.contains("exam-mode")) location.reload(); };
+    setInterval(checkSession, 60e3);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
   });
 })();

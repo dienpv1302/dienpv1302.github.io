@@ -351,7 +351,8 @@
     return parts.map((p) => {
       const ss = (rd ? SKILLS_R : SKILLS).filter((t) => (rd ? PART_R : PART_OF)(t) === p).map((t) => P.skills[t]).sort((a, b) => a.m - b.m);
       if (!ss.length) return "";
-      return html`<h3>${rd ? PARTN_R[p] : p === 3 ? "Part 3 · 4 — Hội thoại & bài nói" : Ets.PARTN[p]}</h3>${raw(ss.map((s) => {
+      return html`<h3 class="ab-part"><span>${rd ? PARTN_R[p] : p === 3 ? "Part 3 · 4 — Hội thoại & bài nói" : Ets.PARTN[p]}</span>
+        <a class="btn small-btn" href="#/ability/${rd ? "read/" : ""}train/part-${p}" title="Luyện mọi dạng câu của Part này, độ khó tự điều chỉnh theo năng lực">🎯 Luyện cả Part</a></h3>${raw(ss.map((s) => {
         const lv = level(s), s0 = P0 && P0.skills[s.tag];
         const dm = s0 && s0.n >= 4 && s.n >= 4 && s.n > s0.n ? s.m - s0.m : 0;
         const color = { bad: "var(--bad)", mid: "var(--mid)", good: "var(--good)", unk: "#b9b9b9" }[lv];
@@ -371,7 +372,7 @@
     const lastCat = (Store.data.placement || []).filter((x) => x.src === "ets-cat").slice(-1)[0];
     const PR = nx.PR, PR0 = PR ? profileR(Date.now() - 14 * DAY) : null;
     const tot = PR && PR.score != null && nx.L != null && P.est ? nx.L + PR.score : null;
-    el.innerHTML = html`<div class="crumbs"><a href="#/practice">Luyện tập</a> › Năng lực</div>
+    el.innerHTML = html`<div class="crumbs"><a href="#/ets">Luyện đề</a> › Năng lực</div>
       <h1>🧭 Luyện theo năng lực</h1>
       <section class="today wide">
         <div class="stat"><b>${nx.L != null ? nx.L : "—"} ${raw(nx.L != null ? U.cefrTag(U.cefrOf(nx.L, "L"), "Trình độ nghe theo mốc CEFR của ETS") : "")}</b><span>Listening hiện tại${raw(P.est ? "" : " (chưa có)")}</span></div>
@@ -483,50 +484,62 @@
       if (!nx.weak) { location.hash = "#/ability/check"; return; }
       tag = nx.weak.tag;
     }
-    if (!BASE[tag]) throw new Error("Không có kỹ năng " + tag);
+    // tag = 1 dạng câu, hoặc "part-1" / "part-2" / "part-3" (Part 3 · 4) = mọi dạng câu của Part đó
+    const pm = /^part-([123])$/.exec(tag);
+    const tags = pm ? SKILLS.filter((t) => PART_OF(t) === +pm[1]) : [tag];
+    if (!pm && !BASE[tag]) throw new Error("Không có kỹ năng " + tag);
+    const has = (q) => tags.includes(q.tag);
     mode = MODES[mode] && mode !== "cat" ? mode : nx.mode;
     await ensure();
-    const B = (await bank()).filter((x) => x.qs.some((q) => q.tag === tag));
+    const B = (await bank()).filter((x) => x.qs.some(has));
     const P = profile();
-    const s0 = P.skills[tag];
-    const limit = PART_OF(tag) >= 3 ? 6 : 10;
+    const limit = PART_OF(tags[0]) >= 3 ? 6 : 10;
     const used = new Set();
-    let th = s0.th;
-    const baseObs = observations().filter((o) => o.q.tag === tag);
-    const fresh = B.filter((x) => !x.qs.filter((q) => q.tag === tag).every(seenQ));
-    const retry = B.filter((x) => x.qs.some((q) => q.tag === tag && E().q[UI().refOf(q)] && !E().q[UI().refOf(q)].ok && Date.now() - E().q[UI().refOf(q)].at > 3 * DAY));
-    const label = Ets.TAG[tag];
+    const th = Object.fromEntries(tags.map((t) => [t, P.skills[t].th]));
+    const baseObs = observations().filter((o) => has(o.q));
+    const fresh = B.filter((x) => !x.qs.filter(has).every(seenQ));
+    const retry = B.filter((x) => x.qs.some((q) => has(q) && E().q[UI().refOf(q)] && !E().q[UI().refOf(q)].ok && Date.now() - E().q[UI().refOf(q)].at > 3 * DAY));
+    const label = pm ? (pm[1] === "3" ? "Part 3 · 4 — mọi dạng câu" : Ets.PARTN[+pm[1]] + " — mọi dạng câu") : Ets.TAG[tag];
     if (!fresh.length && !retry.length) {
-      el.innerHTML = html`<h1>🎯 ${label}</h1><div class="card"><p>Đã làm hết câu dạng này trong các đề đang mở (đề 🔒 được giữ để thi định kỳ).</p><a class="btn" href="#/ability">‹ Luyện theo năng lực</a></div>`;
+      el.innerHTML = html`<h1>🎯 ${label}</h1><div class="card"><p>Đã làm hết câu ${pm ? "của Part này" : "dạng này"} trong các đề đang mở (đề 🔒 được giữ để thi định kỳ).</p><a class="btn" href="#/ability">‹ Luyện theo năng lực</a></div>`;
       return;
     }
-    let groups = 0;
+    let groups = 0; const tagSeen = {};
     return runSession(el, {
       title: `🎯 ${label}`, mode, src: "ability-train",
       counter: () => `${groups}/${limit} · ${MODES[mode].label}`, pct: () => (groups / limit) * 100,
       pick: (res) => {
         if (groups >= limit) return null;
-        const mine = res.filter((r) => r.q.tag === tag).map((r) => ({ q: r.q, ok: r.ok, at: Date.now() }));
-        if (mine.length) th = fit(baseObs.concat(mine), P.thG, 0.8);
+        // cập nhật năng lực từng dạng câu đã gặp trong phiên
+        const mine = res.filter((r) => has(r.q)).map((r) => ({ q: r.q, ok: r.ok, at: Date.now() }));
+        for (const t of new Set(mine.map((m) => m.q.tag))) th[t] = fit(baseObs.filter((o) => o.q.tag === t).concat(mine.filter((m) => m.q.tag === t)), P.thG, 0.8);
         const pool = fresh.filter((x) => !used.has(x.key)).length ? fresh.filter((x) => !used.has(x.key)) : retry.filter((x) => !used.has(x.key));
         if (!pool.length) return null;
         const scored = pool.map((x) => {
-          const tq = x.qs.filter((q) => q.tag === tag);
-          return { x, s: Math.abs(tq.reduce((s, q) => s + pOk(th, q), 0) / tq.length - 0.7) + Math.random() * 0.05 };
+          const tq = x.qs.filter(has);
+          // luyện cả Part: trừ điểm dạng câu đã gặp nhiều trong phiên để trải đều các dạng
+          return { x, s: Math.abs(tq.reduce((s, q) => s + pOk(th[q.tag], q), 0) / tq.length - 0.7) + Math.random() * 0.05 + (pm ? 0.08 * (tagSeen[tq[0].tag] || 0) : 0) };
         }).sort((a, b) => a.s - b.s);
         const pk = scored[0].x; used.add(pk.key); groups++;
+        for (const t of new Set(pk.qs.filter(has).map((q) => q.tag))) tagSeen[t] = (tagSeen[t] || 0) + 1;
         return pk;
       },
       done: (res) => {
-        const mine = res.filter((r) => r.q.tag === tag);
-        const after = profile().skills[tag];
+        const mine = res.filter((r) => has(r.q));
+        const P1 = profile();
         const ok = res.filter((r) => r.ok).length;
+        const s0 = P.skills[tags[0]], after = P1.skills[tags[0]];
+        // luyện cả Part: bảng thay đổi mức thành thạo từng dạng câu đã gặp
+        const seenTags = [...new Set(mine.map((r) => r.q.tag))];
+        const rows = pm ? seenTags.map((t) => { const a0 = P.skills[t], a1 = P1.skills[t], k = mine.filter((r) => r.q.tag === t);
+          return html`<div class="skill"><span>${a1.label}</span>${raw(U.bar(a1.m, 100))}<span class="small">${a0.n >= 4 ? a0.m + "% → " : ""}<b>${a1.m}%</b> <span class="muted">${k.filter((r) => r.ok).length}/${k.length}</span></span></div>`; }).join("") : "";
         el.innerHTML = html`<h1>🎯 ${label}: kết quả</h1>
-          <div class="card result-big"><div><b>${mine.filter((r) => r.ok).length}/${mine.length}</b><span>câu dạng này đúng</span></div>
-            <div><b>${s0.n >= 4 ? s0.m + "% → " : ""}${after.m}%</b><span>mức thành thạo</span></div><div><b>${ok}/${res.length}</b><span>tổng số câu đúng</span></div></div>
-          <div class="card"><p class="small">${Ets.RECO[tag] || ""}</p>
+          <div class="card result-big"><div><b>${mine.filter((r) => r.ok).length}/${mine.length}</b><span>${pm ? "câu của Part này đúng" : "câu dạng này đúng"}</span></div>
+            ${raw(pm ? html`<div><b>${seenTags.length}</b><span>dạng câu đã gặp</span></div>` : html`<div><b>${s0.n >= 4 ? s0.m + "% → " : ""}${after.m}%</b><span>mức thành thạo</span></div>`)}<div><b>${ok}/${res.length}</b><span>tổng số câu đúng</span></div></div>
+          ${raw(pm ? html`<div class="card"><h3>Mức thành thạo từng dạng câu</h3>${raw(rows)}</div>` : "")}
+          <div class="card">${raw(pm ? "" : html`<p class="small">${Ets.RECO[tag] || ""}</p>`)}
             <p class="muted small">Câu sai đã vào Sổ lỗi sai (ôn lại sau hôm sau → 3 → 7 → 21 → 60 ngày). Mở lời thoại các câu sai và chép chính tả câu chứa đáp án để nhớ lâu hơn.</p>
-            <div class="actions"><a class="btn" href="#/ability">Bước tiếp theo ›</a><a class="btn ghost" href="#/ability/train/${tag}/${mode}" onclick="setTimeout(()=>dispatchEvent(new HashChangeEvent('hashchange')),0)">Luyện tiếp dạng này</a></div></div>`;
+            <div class="actions"><a class="btn" href="#/ability">Bước tiếp theo ›</a><a class="btn ghost" href="#/ability/train/${tag}/${mode}" onclick="setTimeout(()=>dispatchEvent(new HashChangeEvent('hashchange')),0)">${pm ? "Luyện tiếp Part này" : "Luyện tiếp dạng này"}</a></div></div>`;
       },
     });
   };
@@ -600,47 +613,58 @@
     let nx = null;
     if (tag === "auto" || !mode) nx = await next();
     if (tag === "auto") { if (!nx.weakR) { location.hash = "#/ability/read/check"; return; } tag = nx.weakR.tag; }
-    if (!BASE_R[tag]) throw new Error("Không có dạng câu " + tag);
+    // tag = 1 dạng câu, hoặc "part-5" / "part-6" / "part-7" = mọi dạng câu của Part đó
+    const pm = /^part-([567])$/.exec(tag);
+    const tags = pm ? SKILLS_R.filter((t) => PART_R(t) === +pm[1]) : [tag];
+    if (!pm && !BASE_R[tag]) throw new Error("Không có dạng câu " + tag);
+    const has = (q) => tags.includes(q.tag);
     await ensureR();
     const P = profileR();
     if (!["learn", "practice", "exam"].includes(mode)) mode = modeFor(P.score ?? P.L);
-    const B = (await bankR()).filter((x) => x.qs.some((q) => q.tag === tag));
-    const s0 = P.skills[tag], limit = PART_R(tag) === 7 ? 5 : 10;
-    const baseObs = observationsR().filter((o) => o.q.tag === tag);
+    const B = (await bankR()).filter((x) => x.qs.some(has));
+    const limit = PART_R(tags[0]) === 7 ? 5 : 10;
+    const baseObs = observationsR().filter((o) => has(o.q));
     const qd = (Store.data.etsR || {}).q || {};
-    const fresh = B.filter((x) => !x.qs.filter((q) => q.tag === tag).every(seenR));
-    const retry = B.filter((x) => x.qs.some((q) => { const r = qd[EtsR.refOf(q)]; return q.tag === tag && r && !r.ok && Date.now() - r.at > 3 * DAY; }));
-    const label = EtsR.TAG[tag];
+    const fresh = B.filter((x) => !x.qs.filter(has).every(seenR));
+    const retry = B.filter((x) => x.qs.some((q) => { const r = qd[EtsR.refOf(q)]; return has(q) && r && !r.ok && Date.now() - r.at > 3 * DAY; }));
+    const label = pm ? PARTN_R[+pm[1]] + " — mọi dạng câu" : EtsR.TAG[tag];
     if (!fresh.length && !retry.length) {
-      el.innerHTML = html`<h1>📖 ${label}</h1><div class="card"><p>Đã làm hết câu dạng này trong các đề Reading hiện có. Câu sai sẽ được mở lại sau 3 ngày; ôn trong Sổ lỗi sai.</p><a class="btn" href="#/ability">‹ Luyện theo năng lực</a></div>`;
+      el.innerHTML = html`<h1>📖 ${label}</h1><div class="card"><p>Đã làm hết câu ${pm ? "của Part này" : "dạng này"} trong các đề Reading hiện có. Câu sai sẽ được mở lại sau 3 ngày; ôn trong Sổ lỗi sai.</p><a class="btn" href="#/ability">‹ Luyện theo năng lực</a></div>`;
       return;
     }
-    let th = s0.th, picks = 0; const used = new Set();
+    const th = Object.fromEntries(tags.map((t) => [t, P.skills[t].th]));
+    let picks = 0; const used = new Set(), tagSeen = {};
     return EtsR.runSession(el, {
       title: `📖 ${label}`, mode, src: "ability-train",
       counter: () => `${picks}/${limit} · ${MODES[mode].label}`, pct: () => (picks / limit) * 100,
       pick: (res) => {
         if (picks >= limit) return null;
-        const mine = res.filter((r) => r.q.tag === tag).map((r) => ({ q: r.q, ok: r.ok, at: Date.now() }));
-        if (mine.length) th = fit(baseObs.concat(mine), P.thG, 0.8);
+        const mine = res.filter((r) => has(r.q)).map((r) => ({ q: r.q, ok: r.ok, at: Date.now() }));
+        for (const t of new Set(mine.map((m) => m.q.tag))) th[t] = fit(baseObs.filter((o) => o.q.tag === t).concat(mine.filter((m) => m.q.tag === t)), P.thG, 0.8);
         let pool = fresh.filter((x) => !used.has(x.key));
         if (!pool.length) pool = retry.filter((x) => !used.has(x.key));
         if (!pool.length) return null;
-        const pk = pool.map((x) => { const tq = x.qs.filter((q) => q.tag === tag); return { x, s: Math.abs(tq.reduce((s2, q) => s2 + pOk(th, q), 0) / tq.length - 0.7) + Math.random() * 0.05 }; })
+        const pk = pool.map((x) => { const tq = x.qs.filter(has); return { x, s: Math.abs(tq.reduce((s2, q) => s2 + pOk(th[q.tag], q), 0) / tq.length - 0.7) + Math.random() * 0.05 + (pm ? 0.08 * (tagSeen[tq[0].tag] || 0) : 0) }; })
           .sort((a, b) => a.s - b.s)[0].x;
         used.add(pk.key); picks++;
+        for (const t of new Set(pk.qs.filter(has).map((q) => q.tag))) tagSeen[t] = (tagSeen[t] || 0) + 1;
         // Part 5: 1 câu; Part 6/7: cả nhóm (cùng đoạn văn)
         return pk;
       },
       done: (res) => {
-        const mine = res.filter((r) => r.q.tag === tag), after = profileR().skills[tag];
+        const mine = res.filter((r) => has(r.q)), P1 = profileR();
+        const s0 = P.skills[tags[0]], after = P1.skills[tags[0]];
         const avg = res.length ? Math.round(res.reduce((s2, r) => s2 + r.sec, 0) / res.length) : 0;
+        const seenTags = [...new Set(mine.map((r) => r.q.tag))];
+        const rows = pm ? seenTags.map((t) => { const a0 = P.skills[t], a1 = P1.skills[t], k = mine.filter((r) => r.q.tag === t);
+          return html`<div class="skill"><span>${a1.label}</span>${raw(U.bar(a1.m, 100))}<span class="small">${a0.n >= 4 ? a0.m + "% → " : ""}<b>${a1.m}%</b> <span class="muted">${k.filter((r) => r.ok).length}/${k.length}</span></span></div>`; }).join("") : "";
         el.innerHTML = html`<h1>📖 ${label}: kết quả</h1>
-          <div class="card result-big"><div><b>${mine.filter((r) => r.ok).length}/${mine.length}</b><span>câu dạng này đúng</span></div>
-            <div><b>${s0.n >= 4 ? s0.m + "% → " : ""}${after.m}%</b><span>mức thành thạo</span></div><div><b>${avg}s</b><span>mỗi câu</span></div></div>
-          <div class="card"><p class="small">${EtsR.RECO[tag] || ""}</p>
+          <div class="card result-big"><div><b>${mine.filter((r) => r.ok).length}/${mine.length}</b><span>${pm ? "câu của Part này đúng" : "câu dạng này đúng"}</span></div>
+            ${raw(pm ? html`<div><b>${seenTags.length}</b><span>dạng câu đã gặp</span></div>` : html`<div><b>${s0.n >= 4 ? s0.m + "% → " : ""}${after.m}%</b><span>mức thành thạo</span></div>`)}<div><b>${avg}s</b><span>mỗi câu</span></div></div>
+          ${raw(pm ? html`<div class="card"><h3>Mức thành thạo từng dạng câu</h3>${raw(rows)}</div>` : "")}
+          <div class="card">${raw(pm ? "" : html`<p class="small">${EtsR.RECO[tag] || ""}</p>`)}
             <p class="muted small">Câu sai đã vào Sổ lỗi sai. Xem lại giải thích 💡 của từng câu sai trước khi luyện tiếp.</p>
-            <div class="actions"><a class="btn" href="#/ability">Bước tiếp theo ›</a></div></div>`;
+            <div class="actions"><a class="btn" href="#/ability">Bước tiếp theo ›</a>${raw(pm ? html`<a class="btn ghost" href="#/ability/read/train/${tag}/${mode}" onclick="setTimeout(()=>dispatchEvent(new HashChangeEvent('hashchange')),0)">Luyện tiếp Part này</a>` : "")}</div></div>`;
       },
     });
   };
@@ -651,7 +675,7 @@
     const a = nx.acts[0];
     if (!a) return "";
     return html`<a class="card action next-card" href="${a.href}"><h3>🧭 Bước tiếp theo: ${a.title}</h3>
-      <p class="muted small">${a.why}</p><p class="muted small">Bản đồ năng lực: 🎯 Luyện tập › 🧭 Năng lực</p></a>`;
+      <p class="muted small">${a.why}</p><p class="muted small">Bản đồ năng lực: 🏆 Luyện đề › 🧭 Năng lực</p></a>`;
   }
   async function statsHtml() {
     await ensure();

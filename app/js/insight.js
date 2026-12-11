@@ -300,10 +300,10 @@
     num: ["Ôn Basic U5 Dates, U12 Prices, U21 Directions; chép chính tả các câu có số", "#/book/basic/unit/5/dict"],
     gist: ["Nghe cả bài trước khi đọc câu hỏi, tóm tắt 1 câu bằng tiếng Việt; làm các bài 'Listening for gist'", "#/books"],
     infer: ["Luyện Expanding (U4 Apologies, U20 Opinions, U23 Predicaments) và câu 'most likely' ở sách TOEIC", "#/book/expanding/unit/20"],
-    detail: ["Đọc trước câu hỏi, gạch từ khoá; nghe lại đúng đoạn ▶ chứa đáp án sau khi làm", "#/practice"],
+    detail: ["Đọc trước câu hỏi, gạch từ khoá; nghe lại đúng đoạn ▶ chứa đáp án sau khi làm", "#/ability"],
     pron: ["Làm lại các phần Pronunciation; shadowing chậm 0.75x", "#/books"],
     P1: ["Ôn Basic U2, U3, U20 (tả người/vật) để quen từ vựng tả tranh", "#/book/basic/unit/20"],
-    P2: ["Luyện Phản xạ Part 2 mỗi ngày 10 câu", "#/reflex"],
+    P2: ["Luyện Part 2 đề ETS mỗi ngày 2 lượt (10 câu/lượt, nghe A/B/C bằng audio)", "#/ets/drill/part/2"],
     P3: ["Học các chuyên đề TOEIC (Practice 1 – hội thoại), nghe 1.1x", "#/book/toeic"],
     P4: ["Học Short Talk ở sách TOEIC và các unit Phone Messages / The News", "#/book/toeic"],
     ending: ["Chú ý đuôi -s/-ed khi chép chính tả; làm lại phần phát âm -s/-ed (Basic, Developing)", "#/books"],
@@ -312,7 +312,7 @@
     number: ["Chép chính tả các câu có số; ôn Basic U5, U12", "#/book/basic/unit/12/dict"],
     name: ["Tên riêng không cần chính xác tuyệt đối — có thể bỏ qua", null],
     spelling: ["Bạn nghe được nhưng viết sai: ôn thẻ từ vựng (Nghe & gõ)", "#/review"],
-    content: ["Nghe lại câu nhiều lần, xem lời thoại rồi shadowing câu đó", "#/practice"],
+    content: ["Nghe lại câu nhiều lần, xem lời thoại rồi shadowing câu đó", "#/relisten"],
     relisten: ["Làm Sổ lỗi sai mỗi ngày (5–10 phút)", "#/relisten"],
   };
   function weeklyReport(offsetWeeks = 0) {

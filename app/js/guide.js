@@ -5,7 +5,7 @@
 
   const STEPS = [
     { min: "5–10′", icon: "🔁", title: "Khởi động: ôn bài cũ trước", tab: null, href: "#/relisten", hrefLabel: "Mở Sổ lỗi sai",
-      what: ["Làm các mục đến hạn trong Sổ lỗi sai (badge ở menu 🎯 Luyện tập).", "Ôn thẻ từ vựng đến hạn ở 🧠 Từ vựng."],
+      what: ["Làm các mục đến hạn trong Sổ lỗi sai (menu 🔁 Ôn tập › 📒 Sổ lỗi sai).", "Ôn thẻ từ vựng đến hạn ở 🔁 Ôn tập › 🧠 Thẻ từ vựng."],
       why: "Ôn đúng lúc sắp quên giữ kiến thức lâu hơn nhiều so với học bài mới liên tục." },
     { min: "5′", icon: "🧠", title: "Làm quen từ vựng của unit", tab: "vocab",
       what: ["Đọc lướt bảng từ, bấm 🔈 nghe phát âm từng từ, chú ý trọng âm.", "Bấm <b>Đưa vào ôn tập</b> để từ của unit vào lịch SRS."],
@@ -33,7 +33,7 @@
   const PLAN_TIME = [
     ["30 phút/ngày", "Ôn bài cũ 5′ · Nghe lần 1 + 2 (10′) · Đọc lời thoại 5′ · Chép chính tả 10′. Shadowing để buổi sau (1 unit = 2 buổi)."],
     ["60 phút/ngày", "Đủ 8 bước, mỗi buổi khoảng 1 unit."],
-    ["90 phút/ngày", "Đủ 8 bước + làm thêm 10 câu Phản xạ Part 2 và 1 bài thi thử / tuần."],
+    ["90 phút/ngày", "Đủ 8 bước + luyện 2 lượt Part 2 đề ETS (10 câu/lượt) và 1 bài thi thử / tuần."],
   ];
   const WEAK = [
     ["Sai câu hỏi về số, ngày, giá", "Chép chính tả các câu có số; ôn Basic Unit 5 (Dates), 12 (Prices), 21 (Directions)."],
@@ -91,7 +91,7 @@
       </div>
       <div class="card muted small"><h3>⌨ Phím tắt</h3>
         <p><kbd>Ctrl</kbd>+<kbd>Space</kbd> nghe lại đoạn · <kbd>Ctrl</kbd>+<kbd>.</kbd> phát/dừng · <kbd>Ctrl</kbd>+<kbd>←</kbd> lùi 3 giây ·
-          <kbd>Enter</kbd> kiểm tra / sang câu sau (chép chính tả, shadowing) · Chép chính tả: <kbd>Ctrl</kbd>+<kbd>↓</kbd> (hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) câu sau, <kbd>Ctrl</kbd>+<kbd>↑</kbd> câu trước · Phản xạ Part 2: <kbd>A</kbd>/<kbd>B</kbd>/<kbd>C</kbd> ·
+          <kbd>Enter</kbd> kiểm tra / sang câu sau (chép chính tả, shadowing) · Chép chính tả: <kbd>Ctrl</kbd>+<kbd>↓</kbd> (hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) câu sau, <kbd>Ctrl</kbd>+<kbd>↑</kbd> câu trước ·
           Ôn thẻ: <kbd>Space</kbd> lật thẻ, <kbd>1</kbd>–<kbd>4</kbd> chấm điểm.</p></div>`;
   };
 })();

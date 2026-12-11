@@ -5,7 +5,9 @@
 //   đều đọc/sửa được localStorage. Khi đưa lên internet cần xác thực phía server.
 (function () {
   const USERS_KEY = "tfl.users";    // ghi đè/thêm tài khoản (đổi mật khẩu, tài khoản mới)
-  const SESSION_KEY = "tfl.session"; // {u, t}: tài khoản đang đăng nhập + dấu kiểm theo hash mật khẩu
+  const SESSION_KEY = "tfl.session"; // {u, t, at}: tài khoản đang đăng nhập + dấu kiểm theo hash mật khẩu + lúc đăng nhập
+  const SESSION_TTL = 24 * 3600e3;    // phiên hết hạn sau 24 giờ kể từ lúc đăng nhập → phải đăng nhập lại
+  const EXPIRED_KEY = "tfl.sessionExpired"; // (sessionStorage) tài khoản vừa hết phiên — để màn đăng nhập báo và điền sẵn
   const ITER = 5000;
   const DEFAULT_PASSWORD = "Kdf123@1#56";
 
@@ -14,6 +16,8 @@
     admin: { name: "Quản trị", role: "admin", salt: "b7f3c9a1e2d4", hash: "578043fdf58744bcbfcb259f9af8ce71a378bf1111d17371a79b490db469edce" },
     dienpv: { name: "dienpv", role: "user", salt: "5e8a0d6f1c93", hash: "1945acba5bbe055fe826269f8dbe6dd4fd2fefe5debecb6f41f1f0db682fb6fe" },
     thunh: { name: "thunh", role: "user", salt: "d943967da24e", hash: "79dcd836328572c831857215436b1e97b266391f266b69c156a3cc0df12d5a5c" },
+    duocnh: { name: "duocnh", role: "user", salt: "13640af398ea", hash: "c5435f9e0e99cc9d96f9694d94815f8c9034d6d74b8ce4826c6de164a575ab90" },
+    longnt: { name: "longnt", role: "user", salt: "3edf67190a00", hash: "f4d522a58a964910c56f32e3c880a67c892e6b9bdca432c3d19d5e6fd75d8a57" },
   };
 
   // ---------- SHA-256 thuần JS (chạy cả trên file://, không cần crypto.subtle) ----------
@@ -75,11 +79,19 @@
     if (!s || !s.u) return null;
     const rec = users()[s.u];
     if (!rec || s.t !== token(rec)) return null; // đổi mật khẩu thì phiên cũ hết hiệu lực
+    if (!s.at || Date.now() - s.at > SESSION_TTL) { // quá 24 giờ
+      localStorage.removeItem(SESSION_KEY);
+      try { sessionStorage.setItem(EXPIRED_KEY, s.u); } catch (e) {}
+      return null;
+    }
     return { id: s.u, name: rec.name || s.u, role: rec.role || "user" };
   }
 
   const A = {
-    DEFAULT_PASSWORD,
+    DEFAULT_PASSWORD, SESSION_TTL,
+    // lấy (một lần) tên tài khoản vừa hết phiên, để màn đăng nhập báo "hết phiên"
+    takeExpired() { try { const u = sessionStorage.getItem(EXPIRED_KEY); sessionStorage.removeItem(EXPIRED_KEY); return u; } catch (e) { return null; } },
+    expiresAt() { const s = readJSON(SESSION_KEY, null); return s && s.at ? s.at + SESSION_TTL : null; },
     sha256hex, hashPassword,
     current,
     isAdmin: () => current()?.role === "admin",
