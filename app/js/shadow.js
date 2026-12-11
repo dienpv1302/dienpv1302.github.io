@@ -17,19 +17,6 @@
   const releaseMic = () => { if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } };
   let localMode = null;      // null = chưa kiểm tra, true = nhận dạng trên máy, false = online
   const recordings = {};     // lineId -> blob URL (chỉ giữ trong phiên, không lưu)
-  // ---------- Gỡ lỗi (bảng 🐞 dưới thẻ Shadowing) ----------
-  // Tuỳ chọn thử nghiệm để tìm cấu hình chạy được trên từng máy; lưu ở localStorage (không theo tài khoản).
-  const DBG_KEY = "tfl.shadowDbg";
-  const DBG = Object.assign({ session: false, cont: true, interim: true, alts: 5 }, (() => { try { return JSON.parse(localStorage.getItem(DBG_KEY)) || {}; } catch (e) { return {}; } })());
-  const saveDbg = () => localStorage.setItem(DBG_KEY, JSON.stringify(DBG));
-  const dbgLines = [];
-  function dlog(m) {
-    const d = new Date();
-    dbgLines.push(`${d.toTimeString().slice(0, 8)}.${String(d.getMilliseconds()).padStart(3, "0")} ${m}`);
-    if (dbgLines.length > 300) dbgLines.shift();
-    const el = document.getElementById("s-dbg-log");
-    if (el) { el.textContent = dbgLines.join("\n"); el.scrollTop = el.scrollHeight; }
-  }
   const myAudio = new Audio();
 
   // ---------- Tiện ích ----------
@@ -82,40 +69,14 @@
     return new Promise((resolve) => {
       if (!SR) return resolve({ text: "", error: "unsupported" });
       const rec = new SR();
-      rec.lang = "en-US"; rec.continuous = !!DBG.cont; rec.interimResults = !!DBG.interim; rec.maxAlternatives = +DBG.alts || 1;
-      dlog(`listen: continuous=${rec.continuous} interim=${rec.interimResults} alts=${rec.maxAlternatives} session=${DBG.session} local=${localMode} maxMs=${Math.round(maxMs)}`);
+      rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
       if (localMode) { try { rec.processLocally = true; } catch (e) {} }
-      const finals = []; let interim = "", error = null, silence = 0, ended = false, nres = 0, guard = 0;
-      // nhật ký sự kiện để chẩn đoán (hiện kèm mã lỗi khi không nhận được chữ)
-      const t0 = Date.now(), trace = [];
-      const ev = (name) => { trace.push(`${name}@${((Date.now() - t0) / 1000).toFixed(1)}s`); dlog("  sự kiện: " + name); };
-      // iPhone/iPad: phiên âm thanh mặc định của Safari là "phát" → bộ nhận dạng có thể chỉ nhận im lặng
-      // sau khi vừa phát câu mẫu. Chuyển sang "phát + thu" trong lúc nghe, xong trả lại "auto".
-      const ses = IOS && DBG.session && navigator.audioSession;
-      if (navigator.audioSession) dlog(`  audioSession.type = ${navigator.audioSession.type}`);
-      if (ses) { try { ses.type = "play-and-record"; ev("session→" + ses.type); } catch (e) { dlog("  đổi audioSession lỗi: " + e.message); } }
-      const finalize = () => {
-        if (ended) return; ended = true; clearTimeout(cap); clearTimeout(silence); clearTimeout(guard);
-        if (ses) { try { ses.type = "auto"; } catch (e) {} }
-        const segs = finals.filter((a) => a && a.length);
-        if (!segs.length && interim) segs.push([interim]);
-        const out = { text: segs.length ? bestTranscript(segs, target) : "", error: segs.length ? null : error || "no-speech", trace: trace.join(" → ") + ` · ${nres} kết quả` };
-        dlog(`listen xong: ${out.error ? "lỗi " + out.error : "\"" + out.text + "\""}`);
-        resolve(out);
-      };
-      const stop = () => {
-        clearTimeout(silence); clearTimeout(cap);
-        try { rec.stop(); } catch (e) {}
-        // Safari đôi khi không gọi onend sau stop() → tự kết thúc sau 2 giây
-        clearTimeout(guard);
-        guard = setTimeout(() => { if (!ended) { ev("timeout-end"); try { rec.abort(); } catch (e) {} finalize(); } }, 2000);
-      };
+      const finals = []; let interim = "", error = null, silence = 0, ended = false;
+      const stop = () => { clearTimeout(silence); clearTimeout(cap); try { rec.stop(); } catch (e) {} };
       const cap = setTimeout(stop, maxMs);
       ctl.stop = stop;
-      ["start", "audiostart", "soundstart", "speechstart", "speechend", "audioend", "nomatch"].forEach((n) => (rec["on" + n] = () => ev(n)));
       rec.onresult = (e) => {
-        nres++; interim = "";
-        try { dlog(`  kết quả #${nres}: ` + Array.from(e.results).map((r) => (r.isFinal ? "[F] " : "[~] ") + r[0].transcript).join(" | ")); } catch (x) {}
+        interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
           if (r.isFinal) finals[i] = Array.from(r).map((a) => a.transcript.trim()).filter(Boolean);
@@ -126,19 +87,22 @@
         // im lặng 1,6 giây sau khi đã có chữ → coi như nói xong
         silence = setTimeout(stop, 1600);
       };
-      rec.onerror = (e) => {
-        ev("error:" + e.error); if (e.message) dlog("  message: " + e.message); if (e.error !== "aborted") error = e.error;
-        // lỗi quyền/thiết bị: Safari có thể không gọi onend → kết thúc ngay, không bắt người dùng chờ
-        if (/allowed|audio-capture/.test(e.error)) { clearTimeout(guard); guard = setTimeout(() => { if (!ended) { try { rec.abort(); } catch (x) {} finalize(); } }, 400); }
+      rec.onerror = (e) => { if (e.error !== "aborted") error = e.error; };
+      rec.onend = () => {
+        if (ended) return; ended = true; clearTimeout(cap); clearTimeout(silence);
+        const segs = finals.filter((a) => a && a.length);
+        if (!segs.length && interim) segs.push([interim]);
+        resolve({ text: segs.length ? bestTranscript(segs, target) : "", error: segs.length ? null : error || "no-speech" });
       };
-      rec.onend = () => { ev("end"); finalize(); };
-      try { rec.start(); dlog("  rec.start() đã gọi"); } catch (e) { error = e.message; ev("start-fail: " + e.message); finalize(); }
+      try { rec.start(); } catch (e) { ended = true; resolve({ text: "", error: e.message }); }
     });
   }
 
   const ERR = SAFARI ? {
     "not-allowed": "Safari chưa cho dùng micro hoặc nhận dạng giọng nói. Mac: Safari › Cài đặt cho trang web này › Micrô → Cho phép, và Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Nhận dạng lời nói → bật Safari. iPhone/iPad: Cài đặt › Safari › Micrô → Cho phép. Rồi tải lại trang.",
-    "service-not-allowed": (IOS ? "Nếu thanh địa chỉ có chữ \"Riêng tư\": Safari chặn nhận dạng giọng nói trong tab Riêng tư — hãy mở trang ở tab thường (tab Riêng tư cũng xoá tiến độ học khi đóng). Nếu không phải: " : "") + "Safari cần bật Đọc chính tả của Apple. Mac: Cài đặt hệ thống › Bàn phím › Đọc chính tả → Bật. iPhone/iPad: Cài đặt › Cài đặt chung › Bàn phím › Bật Đọc chính tả (và Siri). Rồi tải lại trang.",
+    "service-not-allowed": IOS
+      ? "iPhone đang chặn Safari dùng dịch vụ nhận dạng lời nói (micro không bị chặn). Kiểm tra lần lượt: (1) Cài đặt › Quyền riêng tư & Bảo mật › Nhận dạng lời nói → bật cho Safari nếu có trong danh sách; (2) Cài đặt › Thời gian sử dụng › Bộ lọc nội dung & quyền riêng tư › Ứng dụng được phép → bật Siri & Đọc chính tả; (3) Cài đặt › Cài đặt chung › Bàn phím → bật Đọc chính tả; (4) không dùng tab Riêng tư, và tắt Chế độ phong toả (Lockdown) nếu đang bật; (5) tắt hẳn Safari rồi mở lại. Trong lúc đó có thể luyện bằng Chrome trên iPhone."
+      : "Safari cần bật Đọc chính tả của Apple. Mac: Cài đặt hệ thống › Bàn phím › Đọc chính tả → Bật, và Quyền riêng tư & Bảo mật › Nhận dạng lời nói → bật Safari. Rồi tải lại trang.",
     "network": "Safari không kết nối được dịch vụ nhận dạng của Apple (cần internet).",
     "no-speech": IOS
       ? "Safari không nhận được giọng nói. Thử: (1) bấm aA trên thanh địa chỉ › Cài đặt trang web › Micrô → Cho phép; (2) Cài đặt › Siri → bật Siri, Cài đặt › Cài đặt chung › Bàn phím → bật Đọc chính tả; (3) không dùng tab Riêng tư; (4) tắt hẳn Safari rồi mở lại. Nếu vẫn không được, mở trang bằng Chrome trên iPhone."
@@ -192,24 +156,6 @@
           <button class="btn ghost" id="s-next">Câu sau ›</button>
         </div>
       </div>
-      <details class="card" id="s-dbg">
-        <summary>🐞 Gỡ lỗi nhận dạng giọng nói</summary>
-        <p class="muted small">Dùng khi bấm 🎙 mà không nhận được chữ. Đổi tuỳ chọn rồi bấm <b>Thử nhận dạng ngay</b> và nói "hello, how are you"; sao chép log gửi người hỗ trợ.</p>
-        <div class="row-wrap small">
-          <label><input type="checkbox" id="s-d-session"> Đổi âm thanh iPhone sang "phát + thu" (audioSession)</label>
-          <label><input type="checkbox" id="s-d-cont"> continuous (nghe liên tục)</label>
-          <label><input type="checkbox" id="s-d-interim"> interimResults (chữ tạm)</label>
-          <label>Số phương án <select id="s-d-alts"><option>1</option><option>5</option></select></label>
-        </div>
-        <div class="row-wrap">
-          <button class="btn" id="s-d-sr">🎙 Thử nhận dạng ngay</button>
-          <button class="btn ghost" id="s-d-mic">Thử micro</button>
-          <button class="btn ghost" id="s-d-env">Thông tin máy</button>
-          <button class="btn ghost" id="s-d-copy">📋 Sao chép log</button>
-          <button class="btn ghost" id="s-d-clear">Xoá log</button>
-        </div>
-        <pre id="s-dbg-log" class="small" style="white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;background:var(--bg);padding:8px;border-radius:8px;margin-top:8px"></pre>
-      </details>
       <p class="muted small">Cách luyện: nghe câu mẫu 1–2 lần, rồi bấm 🎙 (hoặc Enter). Ở chế độ “Nghe rồi nói”, web phát câu mẫu rồi tự bật micro;
         ở chế độ “Nói đè”, bạn nói cùng lúc với audio. Máy nhận dạng thường tự sửa lỗi phát âm nhẹ, nên hãy dùng 🔁 A/B để tự so ngữ điệu và nhịp.
         Phím: Enter = bắt đầu/dừng · ← → = câu trước/sau · Ctrl+Space = nghe lại.</p>
@@ -278,7 +224,6 @@
         return;
       }
       turn = null; busy = true;
-      dlog(`=== Shadowing câu ${cur.i + 1} · chế độ ${cur.mode} ===`);
       const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
       if (exclusive) releaseMic();
       btn.innerHTML = "⏹ Đang nghe bạn nói… (bấm để dừng)"; btn.classList.add("on");
@@ -361,8 +306,7 @@
       $("#s-live", body).textContent = "";
       if (!res.text) {
         $("#s-result", body).innerHTML = html`<div class="verdict low">${res.hint || ERR[res.error] || "Lỗi nhận dạng."}</div>
-          <p class="muted small">Mã lỗi: ${res.error || "?"}${SAFARI ? " · Safari" : ""}${IOS ? " · iOS" : ""}</p>
-          ${res.trace && SAFARI ? raw(html`<p class="muted small" style="word-break:break-word">Chi tiết: ${res.trace}</p>`) : ""}`;
+          <p class="muted small">Mã lỗi: ${res.error || "?"}${SAFARI ? " · Safari" : ""}</p>`;
         return;
       }
       const d = U.wordDiff(line.text, res.text);
@@ -416,59 +360,7 @@
     };
     engineNote();
     checkLocal().then(engineNote);
-    wireDebug();
 
-    function envInfo() {
-      dlog(`UA: ${navigator.userAgent}`);
-      dlog(`IOS=${IOS} SAFARI=${SAFARI} SpeechRecognition=${!!window.SpeechRecognition} webkitSpeechRecognition=${!!window.webkitSpeechRecognition}`);
-      dlog(`secureContext=${window.isSecureContext} mediaDevices=${!!navigator.mediaDevices} MediaRecorder=${!!window.MediaRecorder} audioSession=${navigator.audioSession ? navigator.audioSession.type : "không có"}`);
-      dlog(`ghi âm A/B=${!exclusive} · tab ${document.visibilityState} · player ${Player.audio.paused ? "dừng" : "đang phát"}`);
-      if (navigator.permissions && navigator.permissions.query) {
-        ["microphone"].forEach((name) => navigator.permissions.query({ name })
-          .then((r) => dlog(`quyền ${name}: ${r.state}`)).catch((e) => dlog(`quyền ${name}: không kiểm được (${e.message})`)));
-      } else dlog("navigator.permissions: không có");
-    }
-
-    function wireDebug() {
-      const g = (id) => $("#" + id, body);
-      g("s-d-session").checked = !!DBG.session; g("s-d-cont").checked = !!DBG.cont; g("s-d-interim").checked = !!DBG.interim;
-      g("s-d-alts").value = String(DBG.alts);
-      g("s-d-session").onchange = (e) => { DBG.session = e.target.checked; saveDbg(); dlog("tuỳ chọn session=" + DBG.session); };
-      g("s-d-cont").onchange = (e) => { DBG.cont = e.target.checked; saveDbg(); dlog("tuỳ chọn continuous=" + DBG.cont); };
-      g("s-d-interim").onchange = (e) => { DBG.interim = e.target.checked; saveDbg(); dlog("tuỳ chọn interim=" + DBG.interim); };
-      g("s-d-alts").onchange = (e) => { DBG.alts = +e.target.value; saveDbg(); dlog("tuỳ chọn alts=" + DBG.alts); };
-      g("s-d-env").onclick = envInfo;
-      g("s-d-clear").onclick = () => { dbgLines.length = 0; dlog("(đã xoá log)"); };
-      g("s-d-copy").onclick = () => {
-        const t = dbgLines.join("\n");
-        const done = () => U.toast("Đã sao chép log");
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => fallback());
-        else fallback();
-        function fallback() { const r = document.createRange(); r.selectNodeContents(g("s-dbg-log")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand("copy"); done(); } catch (e) { U.toast("Hãy giữ ngón tay trên log để chọn và sao chép"); } }
-      };
-      g("s-d-mic").onclick = async () => {
-        dlog("thử getUserMedia…");
-        try {
-          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-          dlog("micro OK: " + s.getAudioTracks().map((t) => `${t.label || "(không tên)"} ${t.readyState}`).join(", "));
-          s.getTracks().forEach((t) => t.stop());
-        } catch (e) { dlog(`micro LỖI: ${e.name} ${e.message}`); }
-      };
-      // gọi rec.start() ngay trong lúc bấm, không phát câu mẫu → tách lỗi nhận dạng khỏi lỗi phát audio
-      let dctl = {};
-      g("s-d-sr").onclick = async () => {
-        if (dctl.stop) { dctl.stop(); return; }
-        if (busy) return U.toast("Đang luyện — dừng lượt hiện tại trước");
-        Player.stop();
-        if (exclusive) releaseMic();
-        dlog("=== Thử nhận dạng ngay ===");
-        g("s-d-sr").textContent = "⏹ Dừng thử";
-        const res = await listen("hello how are you", 8000, () => {}, dctl);
-        dctl = {}; g("s-d-sr").textContent = "🎙 Thử nhận dạng ngay";
-        dlog(`KẾT QUẢ: ${res.text ? "\"" + res.text + "\"" : "không có chữ"} · lỗi=${res.error || "-"} · ${res.trace}`);
-      };
-      if (!dbgLines.length) envInfo();
-    }
     go(cur.i);
   }
 
