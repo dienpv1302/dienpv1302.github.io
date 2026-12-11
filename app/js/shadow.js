@@ -71,12 +71,33 @@
       const rec = new SR();
       rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
       if (localMode) { try { rec.processLocally = true; } catch (e) {} }
-      const finals = []; let interim = "", error = null, silence = 0, ended = false;
-      const stop = () => { clearTimeout(silence); clearTimeout(cap); try { rec.stop(); } catch (e) {} };
+      const finals = []; let interim = "", error = null, silence = 0, ended = false, nres = 0, guard = 0;
+      // nhật ký sự kiện để chẩn đoán (hiện kèm mã lỗi khi không nhận được chữ)
+      const t0 = Date.now(), trace = [];
+      const ev = (name) => trace.push(`${name}@${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      // iPhone/iPad: phiên âm thanh mặc định của Safari là "phát" → bộ nhận dạng có thể chỉ nhận im lặng
+      // sau khi vừa phát câu mẫu. Chuyển sang "phát + thu" trong lúc nghe, xong trả lại "auto".
+      const ses = IOS && navigator.audioSession;
+      if (ses) { try { ses.type = "play-and-record"; ev("session"); } catch (e) {} }
+      const finalize = () => {
+        if (ended) return; ended = true; clearTimeout(cap); clearTimeout(silence); clearTimeout(guard);
+        if (ses) { try { ses.type = "auto"; } catch (e) {} }
+        const segs = finals.filter((a) => a && a.length);
+        if (!segs.length && interim) segs.push([interim]);
+        resolve({ text: segs.length ? bestTranscript(segs, target) : "", error: segs.length ? null : error || "no-speech", trace: trace.join(" → ") + ` · ${nres} kết quả` });
+      };
+      const stop = () => {
+        clearTimeout(silence); clearTimeout(cap);
+        try { rec.stop(); } catch (e) {}
+        // Safari đôi khi không gọi onend sau stop() → tự kết thúc sau 2 giây
+        clearTimeout(guard);
+        guard = setTimeout(() => { if (!ended) { ev("timeout-end"); try { rec.abort(); } catch (e) {} finalize(); } }, 2000);
+      };
       const cap = setTimeout(stop, maxMs);
       ctl.stop = stop;
+      ["start", "audiostart", "soundstart", "speechstart", "speechend", "audioend", "nomatch"].forEach((n) => (rec["on" + n] = () => ev(n)));
       rec.onresult = (e) => {
-        interim = "";
+        nres++; interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
           if (r.isFinal) finals[i] = Array.from(r).map((a) => a.transcript.trim()).filter(Boolean);
@@ -87,14 +108,9 @@
         // im lặng 1,6 giây sau khi đã có chữ → coi như nói xong
         silence = setTimeout(stop, 1600);
       };
-      rec.onerror = (e) => { if (e.error !== "aborted") error = e.error; };
-      rec.onend = () => {
-        if (ended) return; ended = true; clearTimeout(cap); clearTimeout(silence);
-        const segs = finals.filter((a) => a && a.length);
-        if (!segs.length && interim) segs.push([interim]);
-        resolve({ text: segs.length ? bestTranscript(segs, target) : "", error: segs.length ? null : error || "no-speech" });
-      };
-      try { rec.start(); } catch (e) { ended = true; resolve({ text: "", error: e.message }); }
+      rec.onerror = (e) => { ev("error:" + e.error); if (e.error !== "aborted") error = e.error; };
+      rec.onend = () => { ev("end"); finalize(); };
+      try { rec.start(); } catch (e) { error = e.message; ev("start-fail"); finalize(); }
     });
   }
 
@@ -102,7 +118,9 @@
     "not-allowed": "Safari chưa cho dùng micro hoặc nhận dạng giọng nói. Mac: Safari › Cài đặt cho trang web này › Micrô → Cho phép, và Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Nhận dạng lời nói → bật Safari. iPhone/iPad: Cài đặt › Safari › Micrô → Cho phép. Rồi tải lại trang.",
     "service-not-allowed": "Safari cần bật Đọc chính tả của Apple. Mac: Cài đặt hệ thống › Bàn phím › Đọc chính tả → Bật. iPhone/iPad: Cài đặt › Cài đặt chung › Bàn phím › Bật Đọc chính tả (và Siri). Rồi tải lại trang.",
     "network": "Safari không kết nối được dịch vụ nhận dạng của Apple (cần internet).",
-    "no-speech": "Safari không nhận được giọng nói. Bấm 🎙 rồi nói ngay; kiểm tra micro đang chọn đúng (Mac: Cài đặt hệ thống › Âm thanh › Đầu vào).",
+    "no-speech": IOS
+      ? "Safari không nhận được giọng nói. Thử: (1) bấm aA trên thanh địa chỉ › Cài đặt trang web › Micrô → Cho phép; (2) Cài đặt › Siri → bật Siri, Cài đặt › Cài đặt chung › Bàn phím → bật Đọc chính tả; (3) không dùng tab Riêng tư; (4) tắt hẳn Safari rồi mở lại. Nếu vẫn không được, mở trang bằng Chrome trên iPhone."
+      : "Safari không nhận được giọng nói. Bấm 🎙 rồi nói ngay; kiểm tra micro đang chọn đúng (Mac: Cài đặt hệ thống › Âm thanh › Đầu vào).",
     "audio-capture": "Safari không lấy được micro — có thể ứng dụng/tab khác đang dùng micro. Đóng chúng rồi thử lại.",
     "unsupported": "Bản Safari này không hỗ trợ nhận dạng giọng nói (cần Safari 14.1 / iOS 14.5 trở lên).",
   } : {
@@ -302,7 +320,8 @@
       $("#s-live", body).textContent = "";
       if (!res.text) {
         $("#s-result", body).innerHTML = html`<div class="verdict low">${res.hint || ERR[res.error] || "Lỗi nhận dạng."}</div>
-          <p class="muted small">Mã lỗi: ${res.error || "?"}${SAFARI ? " · Safari" : ""}</p>`;
+          <p class="muted small">Mã lỗi: ${res.error || "?"}${SAFARI ? " · Safari" : ""}${IOS ? " · iOS" : ""}</p>
+          ${res.trace && SAFARI ? raw(html`<p class="muted small" style="word-break:break-word">Chi tiết: ${res.trace}</p>`) : ""}`;
         return;
       }
       const d = U.wordDiff(line.text, res.text);
