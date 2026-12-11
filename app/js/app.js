@@ -39,12 +39,13 @@
     [/^book\/(\w+)\/secret\/(\d+)$/, "secret", ["book", "n"]],
     [/^stats$/, "stats"],
     [/^teacher$/, "teacher"],
+    [/^ai$/, "ai"],
     [/^settings$/, "settings"],
   ];
   const SUBNAV = [
     [["#/review", "🧠 Thẻ từ vựng"], ["#/relisten", "📒 Sổ lỗi sai & bài cũ"]],
     [["#/ets", "🏆 Đề ETS"], ["#/ability", "🧭 Năng lực"]],
-    [["#/stats", "📊 Thống kê"], ["#/plan", "📅 Lộ trình"], ["#/teacher", "👩‍🏫 Cô giáo"]],
+    [["#/stats", "📊 Thống kê"], ["#/plan", "📅 Lộ trình"], ["#/teacher", "👩‍🏫 Cô giáo"], ["#/ai", "🤖 Gia sư AI"]],
   ];
   async function route() {
     const path = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
@@ -60,11 +61,17 @@
     const seg = path.split("/")[0];
     // Menu 5 mục theo việc người học làm:
     //   Hôm nay · Sách (bài học, Cách học, thi thử bài sách) · Ôn tập (Thẻ từ vựng, Sổ lỗi sai & bài cũ)
-    //   · Luyện đề (Đề ETS, Năng lực, kiểm tra đầu vào) · Tiến độ (Thống kê, Lộ trình, Cô giáo)
+    //   · Luyện đề (Đề ETS, Năng lực, kiểm tra đầu vào) · Tiến độ (Thống kê, Lộ trình, Cô giáo, Gia sư AI)
     const top = !path ? "#/" : ["book", "books", "guide", "exam"].includes(seg) ? "#/books"
       : ["review", "relisten", "practice"].includes(seg) ? "#/review"
       : ["ets", "ability", "placement"].includes(seg) ? "#/ets"
-      : ["stats", "plan", "teacher"].includes(seg) ? "#/stats" : "#/" + seg;
+      : ["stats", "plan", "teacher", "ai"].includes(seg) ? "#/stats" : "#/" + seg;
+    // index.html cũ còn trong bộ nhớ đệm (điện thoại) có menu "Luyện tập/Từ vựng" → dựng lại menu 5 mục cho khớp router
+    const nav = $(".nav");
+    if (nav && [...nav.querySelectorAll("a")].map((a) => a.getAttribute("href")).join() !== "#/,#/books,#/review,#/ets,#/stats") {
+      nav.innerHTML = [["#/", "🏠", "Hôm nay"], ["#/books", "📚", "Sách"], ["#/review", "🔁", "Ôn tập", "nav-review-badge"], ["#/ets", "🏆", "Luyện đề"], ["#/stats", "📊", "Tiến độ"]]
+        .map(([h, i, lab, bid]) => `<a href="${h}"><i>${i}</i><span>${lab}</span>${bid ? `<span class="badge" id="${bid}" style="display:none"></span>` : ""}</a>`).join("");
+    }
     $$(".nav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === top));
     try {
       const r = await Views[view](params, el);
@@ -487,6 +494,8 @@
 
   // ---------------- Khởi động ----------------
   document.addEventListener("DOMContentLoaded", async () => {
+    // index.html cũ (bộ nhớ đệm điện thoại) chưa có thẻ script của module mới → tự nạp, rồi vẽ lại trang nếu đang ở trang đó
+    if (!window.AiCoach) { const sc = document.createElement("script"); sc.src = "app/js/aicoach.js"; sc.onload = () => { if (/^#\/ai$/.test(location.hash)) route(); }; document.head.appendChild(sc); }
     const me = Auth.current();
     if (!me) { document.body.classList.add("logged-out"); return Views.login({}, $("#view")); }
     $("#userbox").innerHTML = html`<a href="#/settings" class="user-chip" title="Tài khoản và cài đặt">👤 ${me.id}</a>

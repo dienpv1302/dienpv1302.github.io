@@ -576,3 +576,23 @@ h1 .cefr { font-size: .8rem; padding: 4px 8px; }
 /* Bản đồ năng lực: tiêu đề Part + nút Luyện cả Part */
 .ab-part { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ab-part .btn { font-weight: 600; }
+
+/* 🤖 Gia sư AI (#/ai) */
+.ai-headline { font-size: 1.05rem; }
+.ai-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ai-cols ul, .ai-tasks { padding-left: 0; list-style: none; margin: 4px 0; }
+.ai-cols li { margin: 6px 0; }
+.ai-day { border-left: 3px solid var(--line, #ddd); padding: 4px 0 4px 10px; margin: 8px 0; }
+.ai-day.ai-now { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.ai-task { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
+.ai-dlabel { font-weight: 700; margin-bottom: 2px; }
+.ai-task label { flex: 0 1 auto; display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.ai-task .muted.small { flex-basis: 100%; padding-left: 26px; }
+.ai-task.done label span { text-decoration: line-through; opacity: .6; }
+.ai-task.late:not(.done) label span::after { content: " · trễ"; color: var(--bad); font-size: .8em; }
+.ai-steps h3 { margin-top: 18px; }
+.ai-steps h3:first-child { margin-top: 0; }
+.ai-steps textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; }
+.ai-raw { white-space: pre-wrap; font-size: .82rem; max-height: 420px; overflow: auto; background: var(--bg); padding: 10px; border-radius: 8px; }
+.tag.warn { background: var(--warn, #f5a623); color: #fff; }
+.row-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

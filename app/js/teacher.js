@@ -201,6 +201,8 @@
         if (w.cur.active) lines.push({ t: "info", x: `Tuần trước em học ${w.cur.active} ngày, ${Math.round((w.cur.sec || 0) / 60)} phút.${w.weak[0] ? ` Điểm yếu nhất: ${esc(w.weak[0].label)} (${Math.round(w.weak[0].acc * 100)}%).` : ""}${w.strengths[0] ? ` Điểm mạnh: ${esc(w.strengths[0].label)}.` : ""}`, href: "#/stats", cta: "Báo cáo tuần" });
       }
     } catch (e) { console.error(e); }
+    // gia sư AI: việc AI giao hôm nay + nhắc gửi báo cáo (aicoach.js) — đặt ngay sau lời chào để hiện cả ở thẻ trang Hôm nay
+    if (window.AiCoach) { try { lines.splice(Math.min(1, lines.length), 0, ...AiCoach.teacherLines()); } catch (e) { console.error(e); } }
     await Content.loadAll().catch(() => {}); // thẻ từ / bài Testing cần dữ liệu unit
     const review = reviewSteps();
     const next = await nextSteps(gap != null && gap >= 4 && review.length ? 1 : 3);
@@ -299,7 +301,8 @@
       <div class="card"><h3>⚙ Cách cô làm việc</h3>
         <ul class="small"><li>Mỗi lần mở web, cô gửi 1 lời nhắn: việc cần làm hôm nay, điểm yếu, mẹo học.</li>
           <li>Khi em rời trang học sau khi làm ít nhất ${MIN_ACTS} câu/hoạt động, cô nhận xét buổi đó. Bấm nút 👩‍🏫 ở góc màn hình để xin nhận xét bất cứ lúc nào.</li>
-          <li>Nhận xét dựa trên kết quả thật của em (tỉ lệ đúng, dạng câu sai, lỗi chép chính tả, shadowing, ôn thẻ), không dùng AI và không gửi dữ liệu đi đâu.</li></ul>
+          <li>Nhận xét dựa trên kết quả thật của em (tỉ lệ đúng, dạng câu sai, lỗi chép chính tả, shadowing, ôn thẻ), không dùng AI và không gửi dữ liệu đi đâu.</li>
+          <li>Muốn nhận xét sâu hơn: mỗi tuần gửi báo cáo cho <a href="#/ai">🤖 Gia sư AI</a> (Claude). Cô sẽ nhắc khi đến lúc gửi và nhắc các việc gia sư AI giao.</li></ul>
         <label class="small"><input type="checkbox" id="tc-quiet" ${on() ? "" : "checked"}> Tắt hộp nhắn tự bật lên (vẫn xem được ở trang này và nút 👩‍🏫)</label></div>`;
     $("#tc-quiet", el).onchange = (e) => { Store.setSetting("teacher", e.target.checked ? "quiet" : "on"); U.toast(e.target.checked ? "Cô sẽ không tự bật hộp nhắn nữa" : "Đã bật lại lời nhắn của cô"); };
     paintFab();
