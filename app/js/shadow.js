@@ -9,6 +9,9 @@
   //  - thường không cho vừa giữ micro để ghi âm vừa nhận dạng (nhất là iOS).
   const UA = navigator.userAgent;
   const IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // Điện thoại (iOS, Android): nhận dạng giọng nói chiếm micro → bản ghi âm chạy song song thường bị CÂM;
+  // micro còn mở thì loa chuyển sang chế độ gọi điện (tiếng rất nhỏ/không có). Xử lý ở finish() + nút ⏺ Ghi giọng.
+  const MOBILE = /Android/i.test(UA) || /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const SAFARI = IOS || (/Safari\//.test(UA) && !/Chrome|Chromium|CriOS|Edg|OPR|Android|FxiOS/.test(UA));
   const EXCL_KEY = "tfl.shadowSafariExclusive";
   // true = Safari chỉ nhận dạng, không ghi âm A/B (mặc định trên iOS; tự bật trên Mac nếu ghi âm làm hỏng nhận dạng)
@@ -17,8 +20,9 @@
   const releaseMic = () => { if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } };
   // iOS: micro còn mở → phiên âm thanh ở chế độ gọi điện, mọi tiếng phát của trang bị tắt/rất nhỏ
   const setSession = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} };
-  const toPlayback = () => { if (IOS) { releaseMic(); setSession("playback"); } };
+  const toPlayback = () => { if (MOBILE) releaseMic(); if (IOS) setSession("playback"); };
   let localMode = null;      // null = chưa kiểm tra, true = nhận dạng trên máy, false = online
+  let muteNote = false;
   const recordings = {};     // lineId -> blob URL (chỉ giữ trong phiên, không lưu)
   const myAudio = new Audio();
 
@@ -30,6 +34,24 @@
     const done = () => { a.removeEventListener("pause", done); a.removeEventListener("ended", done); res(); };
     a.addEventListener("pause", done); a.addEventListener("ended", done);
   });
+
+  // Bản ghi có tiếng không? (đỉnh biên độ rất nhỏ = câm). Không giải mã được → coi như có tiếng.
+  async function silentBlob(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !blob.size) return !blob.size;
+    let ac;
+    try {
+      ac = new AC();
+      const buf = await new Promise((ok, no) => blob.arrayBuffer().then((ab) => ac.decodeAudioData(ab, ok, no)).catch(no));
+      let peak = 0;
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < d.length; i += 8) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+      }
+      return peak < 0.004;
+    } catch (e) { return false; } finally { try { ac && ac.close(); } catch (e) {} }
+  }
+  const blobOf = (recorder, chunks) => new Blob(chunks, { type: (recorder && recorder.mimeType) || chunks[0].type || "" });
 
   async function getMic() {
     if (micStream && micStream.getAudioTracks().some((t) => t.readyState === "live")) return micStream;
@@ -148,6 +170,7 @@
           <button class="btn big rec" id="s-go">🎙 Bắt đầu <span class="muted small">Enter</span></button>
           <button class="btn ghost" id="s-ab" disabled>🔁 So sánh A/B</button>
           <button class="btn ghost" id="s-mine" disabled>🔊 Giọng mình</button>
+          ${raw(MOBILE ? `<button class="btn ghost" id="s-rec" title="Chỉ ghi âm (không chấm điểm) để nghe lại và so sánh A/B">⏺ Ghi giọng</button>` : "")}
           <label class="small muted"><input type="checkbox" id="s-hide"> Ẩn chữ</label>
           ${raw(SAFARI ? `<label class="small muted" title="Safari thường không cho vừa ghi âm vừa nhận dạng. Bật nếu máy bạn chạy được cả hai."><input type="checkbox" id="s-recab"> Ghi âm A/B</label>` : "")}
         </div>
@@ -257,6 +280,7 @@
 
     async function start() {
       if (busy) return stopNow();
+      if (solo) return;
       if (SAFARI && SR) return startSafari(ln);
       busy = true;
       const btn = $("#s-go", body);
@@ -296,15 +320,55 @@
       if (recorder && recorder.state !== "inactive") {
         await new Promise((r) => { recorder.onstop = r; recorder.stop(); });
         if (chunks.length) {
-          if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
-          recordings[line.id] = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type }));
+          const blob = blobOf(recorder, chunks);
+          if (MOBILE && await silentBlob(blob)) {
+            muteNote = true;   // điện thoại không cho vừa nhận dạng vừa ghi âm → bỏ bản ghi câm
+          } else {
+            if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
+            recordings[line.id] = URL.createObjectURL(blob);
+          }
         }
       }
+      toPlayback();
       busy = false; ctl = {};
       btn.innerHTML = `🎙 Thử lại <span class="muted small">Enter</span>`; btn.classList.remove("on");
       if (ln !== line) return;
       $("#s-ab", body).disabled = $("#s-mine", body).disabled = !recordings[line.id];
       showResult(line, res);
+      if (muteNote && !recordings[line.id]) {
+        muteNote = false;
+        $("#s-result", body).insertAdjacentHTML("beforeend", `<p class="muted small">🔇 Điện thoại không cho vừa nhận dạng vừa ghi âm nên bản ghi bị câm. Muốn nghe lại giọng mình: bấm <b>⏺ Ghi giọng</b>, đọc câu, rồi bấm 🔁 So sánh A/B.</p>`);
+      }
+    }
+
+    // ⏺ Ghi giọng: chỉ ghi âm (không chấm điểm) để nghe lại / so sánh A/B — dùng trên điện thoại
+    let solo = null;
+    async function recOnly() {
+      const rb = $("#s-rec", body);
+      if (solo) { solo.stop(); return; }
+      if (busy || !window.MediaRecorder) return;
+      const line = ln;
+      let stream;
+      try { if (IOS) setSession("play-and-record"); stream = await getMic(); }
+      catch (e) { return U.toast(ERR["not-allowed"], 6000); }
+      const chunks = [];
+      const rec = new MediaRecorder(stream);
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
+      const timer = setTimeout(() => solo && solo.stop(), (segDur * 1.8 + 3) * 1000);
+      solo = { stop: () => { clearTimeout(timer); if (rec.state !== "inactive") rec.stop(); } };
+      rec.onstop = async () => {
+        solo = null;
+        rb.innerHTML = "⏺ Ghi giọng"; rb.classList.remove("on");
+        toPlayback();
+        if (!chunks.length) return U.toast("Không ghi được âm thanh.", 4000);
+        if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
+        recordings[line.id] = URL.createObjectURL(blobOf(rec, chunks));
+        if (ln === line) $("#s-ab", body).disabled = $("#s-mine", body).disabled = false;
+        U.toast("Đã ghi giọng — bấm 🔁 So sánh A/B hoặc 🔊 Giọng mình.", 3500);
+      };
+      rec.start();
+      rb.innerHTML = "⏹ Dừng ghi"; rb.classList.add("on");
     }
 
     function showResult(line, res) {
@@ -333,7 +397,8 @@
       const url = recordings[ln.id]; if (!url) return;
       toPlayback();
       Player.stop(); myAudio.src = url; myAudio.playbackRate = 1;
-      await myAudio.play().catch(() => {});
+      try { await myAudio.play(); }
+      catch (e) { return U.toast(`Không phát được bản ghi (${e.name}). Bấm lại 🔊 Giọng mình.`, 5000); }
       await new Promise((r) => (myAudio.onended = myAudio.onpause = r));
     }
     async function ab() {
@@ -363,6 +428,7 @@
     $("#s-go", body).onclick = start;
     $("#s-ab", body).onclick = ab;
     $("#s-mine", body).onclick = playMine;
+    if ($("#s-rec", body)) $("#s-rec", body).onclick = recOnly;
     $("#s-prev", body).onclick = () => go(cur.i - 1);
     $("#s-next", body).onclick = () => go(cur.i + 1);
     KEYS = (e) => {
