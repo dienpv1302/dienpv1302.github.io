@@ -34,9 +34,12 @@
   // true = Safari chỉ nhận dạng, không ghi âm A/B (mặc định trên iOS; tự bật trên Mac nếu ghi âm làm hỏng nhận dạng)
   // iPhone/iPad: ghi song song bằng PCM/WAV (MediaRecorder của Safari hay trả 0 byte) → mặc định BẬT như máy tính;
   // tự tắt (lưu khoá riêng) nếu bản ghi câm hoặc nhận dạng hỏng khi ghi cùng lúc.
-  const SILENT_KEY = "tfl.shadowRecSilent";   // Android: bản ghi song song từng bị câm → hiện ⏺ Ghi giọng
-  const XKEY = IOS ? "tfl.shadowIosExclusive" : EXCL_KEY;
-  let exclusive = SAFARI && localStorage.getItem(XKEY) === "1";
+  const XKEY = EXCL_KEY;
+  // Điện thoại (iOS, Android): CHỈ nhận dạng + chấm điểm — không ghi âm, không A/B (người dùng chốt 2026-12-12:
+  // ghi âm song song trên điện thoại hay câm/0 byte). Máy tính: nhận dạng + ghi âm + 🔁 A/B + 🔊 Giọng mình.
+  let exclusive = MOBILE || (SAFARI && localStorage.getItem(XKEY) === "1");
+  // Nhật ký debug: ẩn; bật tay bằng localStorage.setItem("tfl.shadowDebug", "1") khi cần gửi log kiểm lỗi.
+  const DEBUG_UI = localStorage.getItem("tfl.shadowDebug") === "1";
   let micStream = null;      // dùng lại giữa các lần ghi để không phải xin quyền liên tục
   const releaseMic = () => {
     if (micStream) {
@@ -54,7 +57,6 @@
   };
   const toPlayback = () => { if (MOBILE) releaseMic(); if (IOS) setSession("playback"); };
   let localMode = null;      // null = chưa kiểm tra, true = nhận dạng trên máy, false = online
-  let muteNote = false;
   const recordings = {};     // lineId -> blob URL (chỉ giữ trong phiên, không lưu)
   const myAudio = new Audio();
   for (const [name, audio] of [["sample", Player.audio], ["mine", myAudio]]) {
@@ -72,7 +74,7 @@
     recorder.addEventListener("dataavailable", (e) => debug("recorder.data", { kind, bytes: e.data.size, mimeType: e.data.type }));
     recorder.addEventListener("error", (e) => {
       debug("recorder.error", { kind, ...errorInfo(e.error || e) });
-      U.toast("Ghi âm gặp lỗi — mở Nhật ký debug Shadowing để sao chép log.", 5000);
+      U.toast("Ghi âm gặp lỗi — thử lại.", 5000);
     });
   }
 
@@ -85,29 +87,6 @@
     a.addEventListener("pause", done); a.addEventListener("ended", done);
   });
 
-  // Bản ghi có tiếng không? (đỉnh biên độ rất nhỏ = câm). Không giải mã được → coi như có tiếng.
-  async function silentBlob(blob) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC || !blob.size) {
-      debug("recording.decode.skip", { audioContext: !!AC, bytes: blob.size });
-      return !blob.size;
-    }
-    let ac;
-    try {
-      ac = new AC();
-      const buf = await new Promise((ok, no) => blob.arrayBuffer().then((ab) => ac.decodeAudioData(ab, ok, no)).catch(no));
-      let peak = 0;
-      for (let c = 0; c < buf.numberOfChannels; c++) {
-        const d = buf.getChannelData(c);
-        for (let i = 0; i < d.length; i += 8) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
-      }
-      debug("recording.decode", { bytes: blob.size, mimeType: blob.type, duration: buf.duration, channels: buf.numberOfChannels, peak, silent: peak < 0.004 });
-      return peak < 0.004;
-    } catch (e) { debug("recording.decode.error", errorInfo(e)); return false; }
-    finally {
-      if (ac) ac.close().catch((e) => debug("audioContext.close.error", errorInfo(e)));
-    }
-  }
   const blobOf = (recorder, chunks) => new Blob(chunks, { type: (recorder && recorder.mimeType) || chunks[0].type || "" });
 
   async function getMic() {
@@ -252,11 +231,10 @@
         <div class="dict-play">
           <button class="btn ghost" id="s-play">▶ Nghe câu mẫu</button>
           <button class="btn big rec" id="s-go">🎙 Bắt đầu <span class="muted small">Enter</span></button>
-          <button class="btn ghost" id="s-ab" disabled>🔁 So sánh A/B</button>
-          <button class="btn ghost" id="s-mine" disabled>🔊 Giọng mình</button>
-          ${raw(MOBILE ? `<button class="btn ghost" id="s-rec" title="Chỉ ghi âm (không chấm điểm) để nghe lại và so sánh A/B">⏺ Ghi giọng</button>` : "")}
+          ${raw(MOBILE ? "" : `<button class="btn ghost" id="s-ab" disabled>🔁 So sánh A/B</button>
+          <button class="btn ghost" id="s-mine" disabled>🔊 Giọng mình</button>`)}
           <label class="small muted"><input type="checkbox" id="s-hide"> Ẩn chữ</label>
-          ${raw(SAFARI ? `<label class="small muted" title="Safari thường không cho vừa ghi âm vừa nhận dạng. Bật nếu máy bạn chạy được cả hai."><input type="checkbox" id="s-recab"> Ghi âm A/B</label>` : "")}
+          ${raw(SAFARI && !MOBILE ? `<label class="small muted" title="Safari thường không cho vừa ghi âm vừa nhận dạng. Bật nếu máy bạn chạy được cả hai."><input type="checkbox" id="s-recab"> Ghi âm A/B</label>` : "")}
         </div>
         <div id="s-live" class="shadow-live muted"></div>
         <div id="s-result" class="dict-result"></div>
@@ -267,11 +245,11 @@
         </div>
       </div>
       <p class="muted small">Cách luyện: nghe câu mẫu 1–2 lần, rồi bấm 🎙 (hoặc Enter). Ở chế độ “Nghe rồi nói”, web phát câu mẫu rồi tự bật micro;
-        ở chế độ “Nói đè”, bạn nói cùng lúc với audio. Máy nhận dạng thường tự sửa lỗi phát âm nhẹ, nên hãy dùng 🔁 A/B để tự so ngữ điệu và nhịp.
+        ở chế độ “Nói đè”, bạn nói cùng lúc với audio. Máy nhận dạng thường tự sửa lỗi phát âm nhẹ${MOBILE ? "; trên máy tính có thêm 🔁 A/B để tự so ngữ điệu và nhịp." : ", nên hãy dùng 🔁 A/B để tự so ngữ điệu và nhịp."}
         Phím: Enter = bắt đầu/dừng · ← → = câu trước/sau · Ctrl+Space = nghe lại.</p>
-      <details class="card" open>
-        <summary>🐞 Nhật ký debug Shadowing (tạm thời)</summary>
-        <p class="muted small">Thử ghi giọng, nghe giọng mình và so sánh A/B, rồi sao chép log gửi lại.
+      <details class="card" ${raw(DEBUG_UI ? "open" : 'style="display:none"')}>
+        <summary>🐞 Nhật ký debug Shadowing</summary>
+        <p class="muted small">Sao chép log gửi lại khi cần kiểm lỗi.
           Chỉ lưu tối đa 200 dòng trong phiên này; không chứa âm thanh, mật khẩu hay nội dung lời nói.</p>
         <textarea id="s-debug" rows="8" readonly aria-label="Nhật ký debug Shadowing" style="width:100%;box-sizing:border-box"></textarea>
         <div class="actions">
@@ -305,13 +283,11 @@
 
     const save = () => { st[key] = cur; Store.save(); };
     const scoreOf = (l) => (Store.data.shadow || {})[`${book}:${n}:${l.id}`];
+    const setAB = (on) => { ["#s-ab", "#s-mine"].forEach((q) => { const el = $(q, body); if (el) el.disabled = !on; }); };
     const engineNote = () => {
       $("#s-engine", body).textContent = !SR ? "⚠ Trình duyệt không hỗ trợ nhận dạng — chỉ ghi âm"
-        : SAFARI ? `🍎 Nhận dạng của Apple (cần bật Đọc chính tả)${exclusive ? " · không ghi âm A/B" : ""}`
+        : SAFARI ? `🍎 Nhận dạng của Apple (cần bật Đọc chính tả)${exclusive && !MOBILE ? " · không ghi âm A/B" : ""}`
         : localMode ? "🔒 Nhận dạng trên máy (offline)" : "🌐 Nhận dạng online (Google/Microsoft)";
-      // ⏺ Ghi giọng chỉ là đường dự phòng: hiện khi điện thoại không ghi được cùng lúc với 🎙 Bắt đầu
-      const rb = $("#s-rec", body);
-      if (rb) rb.style.display = exclusive || localStorage.getItem(SILENT_KEY) === "1" || !SR ? "" : "none";
     };
 
     function dots() {
@@ -345,7 +321,7 @@
       $("#s-result", body).innerHTML = "";
       turn = null;
       if (!busy) { $("#s-go", body).innerHTML = `🎙 Bắt đầu <span class="muted small">Enter</span>`; $("#s-go", body).classList.remove("on"); }
-      $("#s-ab", body).disabled = $("#s-mine", body).disabled = !recordings[ln.id];
+      setAB(!!recordings[ln.id]);
       debug("line.selected", { book, unit: n, section: cur.sec, index: cur.i, line: ln.id, hasRecording: !!recordings[ln.id], mode: cur.mode, rate: cur.rate });
       dots();
     }
@@ -380,11 +356,8 @@
       btn.innerHTML = "⏹ Đang nghe bạn nói… (bấm để dừng)"; btn.classList.add("on");
       $("#s-live", body).textContent = "…";
       const pListen = listen(line.text, segDur * 1000 * 1.8 + 4000, (t) => ($("#s-live", body).textContent = t || "…"), ctl);
-      const rc = { recorder: null, chunks: [], pcm: null };
-      if (!exclusive && IOS) {
-        rc.pcm = pcmCapture();          // sau rec.start() (đồng bộ) — vẫn trong lúc bấm
-        if (rc.pcm) rc.pcm.attach().catch((e) => debug("pcm.parallel.error", errorInfo(e)));
-      } else if (!exclusive && window.MediaRecorder && navigator.mediaDevices) {
+      const rc = { recorder: null, chunks: [] };
+      if (!exclusive && window.MediaRecorder && navigator.mediaDevices) {
         getMic().then((stream) => {
           if (!busy) return;
           rc.recorder = new MediaRecorder(stream);
@@ -393,7 +366,7 @@
           rc.recorder.start(250);
         }).catch((e) => {
           debug("recorder.parallel.error", errorInfo(e));
-          U.toast("Không ghi được giọng A/B — mở Nhật ký debug Shadowing để sao chép log.", 5000);
+          U.toast("Không ghi được giọng để so sánh A/B.", 5000);
         });
       } else {
         debug("recorder.parallel.skipped", { exclusive, mediaRecorder: !!window.MediaRecorder });
@@ -406,28 +379,14 @@
         const cb = $("#s-recab", body); if (cb) cb.checked = false;
         res.hint = "Đã tắt ghi âm A/B: Safari trên máy này có thể không cho vừa ghi âm vừa nhận dạng. Bấm 🎙 thử lại.";
       }
-      if (rc.pcm) {
-        const r = rc.pcm.stop();
-        if (r.blob && r.peak >= 0.004) {
-          if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
-          recordings[line.id] = URL.createObjectURL(r.blob);
-          debug("recording.saved", { line: line.id, kind: "parallel-pcm", bytes: r.blob.size, mimeType: r.blob.type });
-        } else {
-          // micro bị nhận dạng chiếm → bản ghi câm: lần sau chỉ nhận dạng, ghi giọng bằng ⏺ Ghi giọng
-          debug("recording.discarded", { line: line.id, reason: r.samples ? "silent" : "empty", peak: r.peak });
-          muteNote = true; exclusive = true; localStorage.setItem(XKEY, "1"); engineNote();
-          const cb = $("#s-recab", body); if (cb) cb.checked = false;
-        }
-      }
       await finish(line, res, rc.recorder, rc.chunks);
       if (exclusive) releaseMic();
       toPlayback();
     }
 
     async function start() {
-      debug("start.clicked", { busy, solo: !!solo, safari: SAFARI, mode: cur.mode });
+      debug("start.clicked", { busy, safari: SAFARI, mobile: MOBILE, mode: cur.mode });
       if (busy) return stopNow();
-      if (solo) return;
       if (SAFARI && SR) return startSafari(ln);
       busy = true;
       const btn = $("#s-go", body);
@@ -436,8 +395,8 @@
       let recorder = null, chunks = [];
       try {
         await checkLocal(); engineNote();
-        const stream = await getMic();
-        if (window.MediaRecorder) {
+        const stream = MOBILE ? null : await getMic();
+        if (stream && window.MediaRecorder) {
           recorder = new MediaRecorder(stream);
           observeRecorder(recorder, "parallel");
           recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -471,156 +430,17 @@
         await new Promise((r) => { recorder.onstop = r; recorder.stop(); });
         if (chunks.length) {
           const blob = blobOf(recorder, chunks);
-          if (MOBILE && await silentBlob(blob)) {
-            debug("recording.discarded", { line: line.id, reason: "silent", bytes: blob.size });
-            muteNote = true;   // điện thoại không cho vừa nhận dạng vừa ghi âm → bỏ bản ghi câm
-            localStorage.setItem(SILENT_KEY, "1"); engineNote();
-          } else {
-            if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
-            recordings[line.id] = URL.createObjectURL(blob);
-            debug("recording.saved", { line: line.id, kind: "parallel", bytes: blob.size, mimeType: blob.type });
-          }
+          if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
+          recordings[line.id] = URL.createObjectURL(blob);
+          debug("recording.saved", { line: line.id, kind: "parallel", bytes: blob.size, mimeType: blob.type });
         }
       }
       toPlayback();
       busy = false; ctl = {};
       btn.innerHTML = `🎙 Thử lại <span class="muted small">Enter</span>`; btn.classList.remove("on");
       if (ln !== line) return;
-      $("#s-ab", body).disabled = $("#s-mine", body).disabled = !recordings[line.id];
+      setAB(!!recordings[line.id]);
       showResult(line, res);
-      if (muteNote && !recordings[line.id]) {
-        muteNote = false;
-        $("#s-result", body).insertAdjacentHTML("beforeend", `<p class="muted small">🔇 Điện thoại không cho vừa nhận dạng vừa ghi âm nên bản ghi bị câm. Muốn nghe lại giọng mình: bấm <b>⏺ Ghi giọng</b>, đọc câu, rồi bấm 🔁 So sánh A/B.</p>`);
-      }
-    }
-
-    // ⏺ Ghi giọng: chỉ ghi âm (không chấm điểm) để nghe lại / so sánh A/B — dùng trên điện thoại
-    let solo = null;
-    // iPhone/iPad: MediaRecorder của Safari hay trả bản ghi rỗng (0 byte) → thu PCM bằng Web Audio rồi đóng gói WAV.
-    function wavBlob(bufs, rate) {
-      let n = 0; bufs.forEach((b) => (n += b.length));
-      const dv = new DataView(new ArrayBuffer(44 + n * 2));
-      const w = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
-      w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
-      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-      dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-      w(36, "data"); dv.setUint32(40, n * 2, true);
-      let o = 44;
-      for (const b of bufs) for (let i = 0; i < b.length; i++, o += 2) {
-        const v = Math.max(-1, Math.min(1, b[i])); dv.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true);
-      }
-      return new Blob([dv], { type: "audio/wav" });
-    }
-
-    // Thu PCM từ micro (gọi trong lúc bấm để AudioContext được phép chạy). attach() xin micro; stop() trả bản WAV.
-    function pcmCapture() {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      const ac = new AC(); ac.resume().catch(() => {});
-      const st = { bufs: [], peak: 0, nodes: null, stopped: false };
-      st.attach = async () => {
-        const stream = await getMic();
-        if (st.stopped) return;
-        const src = ac.createMediaStreamSource(stream);
-        const proc = ac.createScriptProcessor(4096, 1, 1);
-        const mute = ac.createGain(); mute.gain.value = 0;   // ScriptProcessor phải nối ra loa mới chạy; gain 0 để không vọng tiếng
-        proc.onaudioprocess = (e) => {
-          const d = e.inputBuffer.getChannelData(0);
-          st.bufs.push(new Float32Array(d));
-          for (let i = 0; i < d.length; i += 16) { const v = Math.abs(d[i]); if (v > st.peak) st.peak = v; }
-        };
-        src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
-        st.nodes = [src, proc, mute];
-        debug("pcm.start", { sampleRate: ac.sampleRate, state: ac.state });
-      };
-      st.stop = () => {
-        st.stopped = true;
-        if (st.nodes) st.nodes.forEach((n) => { try { n.disconnect(); } catch (e) {} });
-        const rate = ac.sampleRate; ac.close().catch(() => {});
-        const samples = st.bufs.reduce((a, b) => a + b.length, 0);
-        const r = { samples, peak: st.peak, seconds: samples / rate, blob: samples ? wavBlob(st.bufs, rate) : null };
-        debug("pcm.stop", { samples, seconds: +r.seconds.toFixed(2), peak: +st.peak.toFixed(4) });
-        return r;
-      };
-      return st;
-    }
-
-    async function recOnlyPcm(rb, line) {
-      const cap = pcmCapture();          // tạo ngay trong lúc bấm (iOS chỉ cho bật âm thanh khi bấm)
-      if (!cap) { U.toast("Trình duyệt không hỗ trợ ghi âm.", 4000); return; }
-      setSession("auto");
-      try { await cap.attach(); }
-      catch (e) { debug("solo.mic.error", errorInfo(e)); cap.stop(); toPlayback(); return U.toast(ERR["not-allowed"], 6000); }
-      const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
-      let done = false;
-      const timer = setTimeout(() => solo && solo.stop(), (segDur * 1.8 + 3) * 1000);
-      solo = { stop: () => {
-        if (done) return; done = true; clearTimeout(timer); solo = null;
-        const r = cap.stop();
-        rb.innerHTML = "⏺ Ghi giọng"; rb.classList.remove("on");
-        toPlayback();
-        if (!r.blob) {
-          debug("recording.empty", { line: line.id, kind: "pcm" });
-          return U.toast("Không ghi được âm thanh. Sao chép log debug gửi lại để kiểm tra.", 6000);
-        }
-        if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
-        recordings[line.id] = URL.createObjectURL(r.blob);
-        debug("recording.saved", { line: line.id, kind: "pcm", bytes: r.blob.size, mimeType: r.blob.type });
-        if (ln === line) $("#s-ab", body).disabled = $("#s-mine", body).disabled = false;
-        U.toast(r.peak < 0.004 ? "Đã ghi nhưng gần như không có tiếng — kiểm tra micro rồi ghi lại." : "Đã ghi giọng — bấm 🔁 So sánh A/B hoặc 🔊 Giọng mình.", 4000);
-      } };
-      rb.innerHTML = "⏹ Dừng ghi"; rb.classList.add("on");
-    }
-
-    async function recOnly() {
-      debug("solo.clicked", { busy, active: !!solo, mediaRecorder: !!window.MediaRecorder, line: ln.id });
-      const rb = $("#s-rec", body);
-      if (solo) { solo.stop(); return; }
-      if (!busy && (IOS || !window.MediaRecorder)) return recOnlyPcm(rb, ln);
-      if (busy || !window.MediaRecorder) {
-        debug("solo.skipped", { reason: busy ? "busy" : "unsupported" });
-        if (!window.MediaRecorder) U.toast("Trình duyệt không hỗ trợ ghi âm.", 4000);
-        return;
-      }
-      const line = ln;
-      let stream;
-      try { if (IOS) setSession("auto"); stream = await getMic(); }
-      catch (e) { debug("solo.mic.error", errorInfo(e)); toPlayback(); return U.toast(ERR["not-allowed"], 6000); }
-      const chunks = [];
-      let rec;
-      try { rec = new MediaRecorder(stream); }
-      catch (e) {
-        debug("solo.constructor.error", errorInfo(e)); toPlayback();
-        return U.toast(`Không tạo được bộ ghi âm (${e.name}). Sao chép log debug để kiểm tra.`, 5000);
-      }
-      observeRecorder(rec, "solo");
-      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
-      const timer = setTimeout(() => solo && solo.stop(), (segDur * 1.8 + 3) * 1000);
-      solo = { stop: () => { clearTimeout(timer); if (rec.state === "recording") { try { rec.requestData(); } catch (e) {} rec.stop(); } } };
-      rec.onstop = async () => {
-        solo = null;
-        rb.innerHTML = "⏺ Ghi giọng"; rb.classList.remove("on");
-        toPlayback();
-        if (!chunks.length) {
-          debug("recording.empty", { line: line.id, kind: "solo" });
-          return U.toast("Không ghi được âm thanh. Bấm ⏺ Ghi giọng, nói hết câu (ít nhất 2 giây) rồi mới bấm dừng; nếu vẫn lỗi hãy sao chép log debug.", 6000);
-        }
-        if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
-        const blob = blobOf(rec, chunks);
-        recordings[line.id] = URL.createObjectURL(blob);
-        debug("recording.saved", { line: line.id, kind: "solo", bytes: blob.size, mimeType: blob.type });
-        if (ln === line) $("#s-ab", body).disabled = $("#s-mine", body).disabled = false;
-        U.toast("Đã ghi giọng — bấm 🔁 So sánh A/B hoặc 🔊 Giọng mình.", 3500);
-      };
-      // timeslice 250 ms: iOS Safari dừng ghi khi không có timeslice có thể trả về 1 khối 0 byte
-      try { rec.start(250); }
-      catch (e) {
-        clearTimeout(timer); solo = null; toPlayback();
-        debug("solo.start.error", errorInfo(e));
-        return U.toast(`Không bắt đầu được ghi âm (${e.name}). Sao chép log debug để kiểm tra.`, 5000);
-      }
-      rb.innerHTML = "⏹ Dừng ghi"; rb.classList.add("on");
     }
 
     function showResult(line, res) {
@@ -686,9 +506,8 @@
     }
     $("#s-play", body).onclick = play;
     $("#s-go", body).onclick = start;
-    $("#s-ab", body).onclick = ab;
-    $("#s-mine", body).onclick = playMine;
-    if ($("#s-rec", body)) $("#s-rec", body).onclick = recOnly;
+    if ($("#s-ab", body)) $("#s-ab", body).onclick = ab;
+    if ($("#s-mine", body)) $("#s-mine", body).onclick = playMine;
     $("#s-prev", body).onclick = () => go(cur.i - 1);
     $("#s-next", body).onclick = () => go(cur.i + 1);
     KEYS = (e) => {
