@@ -457,7 +457,7 @@
   // ---------------- Khởi động ----------------
   document.addEventListener("DOMContentLoaded", async () => {
     // index.html cũ (bộ nhớ đệm điện thoại) chưa có thẻ script của module mới → tự nạp, rồi vẽ lại trang nếu đang ở trang đó
-    if (!window.AiCoach) { const sc = document.createElement("script"); sc.src = "app/js/aicoach.js"; sc.onload = () => { if (/^#\/ai$/.test(location.hash)) route(); }; document.head.appendChild(sc); }
+    if (!window.AiCoach) { const sc = document.createElement("script"); sc.src = "app/js/aicoach.js" + (window.APP_V ? "?v=" + window.APP_V : ""); sc.onload = () => { if (/^#\/ai$/.test(location.hash)) route(); }; document.head.appendChild(sc); }
     const me = Auth.current();
     if (!me) { document.body.classList.add("logged-out"); return Views.login({}, $("#view")); }
     $("#userbox").innerHTML = html`<a href="#/settings" class="user-chip" title="Tài khoản và cài đặt">👤 ${me.id}</a>

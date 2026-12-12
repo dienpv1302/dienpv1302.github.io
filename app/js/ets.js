@@ -98,7 +98,7 @@
     if (pending[key]) return pending[key];
     return (pending[key] = new Promise((res) => {
       const s = document.createElement("script");
-      s.src = `app/data/ets/${m.file}.js`;
+      s.src = `app/data/ets/${m.file}.js` + (window.APP_V ? "?v=" + window.APP_V : "");
       s.onload = () => res(tests[key] || null);
       s.onerror = () => { U.toast(`Không nạp được ${s.src}`); res(null); };
       document.head.appendChild(s);

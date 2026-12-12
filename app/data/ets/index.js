@@ -539,6 +539,261 @@ window.TFL_ETS_INDEX = {
     "4": 30
    },
    "vi": true
+  },
+  {
+   "book": "ets19",
+   "n": 1,
+   "file": "ets19/t01",
+   "title": "ETS 2019 · Test 1",
+   "audio": "audio/ets/ets19-t01.mp3",
+   "duration": 2730.89,
+   "match": 0.97,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets19",
+   "n": 2,
+   "file": "ets19/t02",
+   "title": "ETS 2019 · Test 2",
+   "audio": "audio/ets/ets19-t02.mp3",
+   "duration": 2709.86,
+   "match": 0.962,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets19",
+   "n": 3,
+   "file": "ets19/t03",
+   "title": "ETS 2019 · Test 3",
+   "audio": "audio/ets/ets19-t03.mp3",
+   "duration": 2763.26,
+   "match": 0.96,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets19",
+   "n": 4,
+   "file": "ets19/t04",
+   "title": "ETS 2019 · Test 4",
+   "audio": "audio/ets/ets19-t04.mp3",
+   "duration": 2760.7,
+   "match": 0.964,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets19",
+   "n": 5,
+   "file": "ets19/t05",
+   "title": "ETS 2019 · Test 5",
+   "audio": "audio/ets/ets19-t05.mp3",
+   "duration": 2728.72,
+   "match": 0.972,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets19",
+   "n": 6,
+   "file": "ets19/t06",
+   "title": "ETS 2019 · Test 6",
+   "audio": "audio/ets/ets19-t06.mp3",
+   "duration": 2731.28,
+   "match": 0.98,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets19",
+   "n": 7,
+   "file": "ets19/t07",
+   "title": "ETS 2019 · Test 7",
+   "audio": "audio/ets/ets19-t07.mp3",
+   "duration": 2745.86,
+   "match": 0.966,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets19",
+   "n": 8,
+   "file": "ets19/t08",
+   "title": "ETS 2019 · Test 8",
+   "audio": "audio/ets/ets19-t08.mp3",
+   "duration": 2737.19,
+   "match": 0.965,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets19",
+   "n": 9,
+   "file": "ets19/t09",
+   "title": "ETS 2019 · Test 9",
+   "audio": "audio/ets/ets19-t09.mp3",
+   "duration": 2759.58,
+   "match": 0.963,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets19",
+   "n": 10,
+   "file": "ets19/t10",
+   "title": "ETS 2019 · Test 10",
+   "audio": "audio/ets/ets19-t10.mp3",
+   "duration": 2707.62,
+   "match": 0.964,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets18",
+   "n": 1,
+   "file": "ets18/t01",
+   "title": "ETS 2018 · Test 1",
+   "audio": "audio/ets/ets18-t01.mp3",
+   "duration": 2612.8,
+   "match": 0.979,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets18",
+   "n": 2,
+   "file": "ets18/t02",
+   "title": "ETS 2018 · Test 2",
+   "audio": "audio/ets/ets18-t02.mp3",
+   "duration": 2593.37,
+   "match": 0.979,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets18",
+   "n": 3,
+   "file": "ets18/t03",
+   "title": "ETS 2018 · Test 3",
+   "audio": "audio/ets/ets18-t03.mp3",
+   "duration": 2621.9,
+   "match": 0.98,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets17",
+   "n": 1,
+   "file": "ets17/t01",
+   "title": "ETS 2017 · Test 1",
+   "audio": "audio/ets/ets17-t01.mp3",
+   "duration": 2465.59,
+   "match": 0.97,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets17",
+   "n": 2,
+   "file": "ets17/t02",
+   "title": "ETS 2017 · Test 2",
+   "audio": "audio/ets/ets17-t02.mp3",
+   "duration": 2485.68,
+   "match": 0.971,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
   }
  ],
  "reading": [

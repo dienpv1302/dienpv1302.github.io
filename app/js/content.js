@@ -48,7 +48,7 @@
       if (pending[key]) return pending[key];
       return (pending[key] = new Promise((res) => {
         const s = document.createElement("script");
-        s.src = `app/data/books/${bookId}/${C.fileName(n)}.js`;
+        s.src = `app/data/books/${bookId}/${C.fileName(n)}.js` + (window.APP_V ? "?v=" + window.APP_V : "");
         s.onload = () => res(units[key] || null);
         s.onerror = () => { U.toast(`Không nạp được ${s.src}`); res(null); };
         document.head.appendChild(s);
@@ -61,7 +61,7 @@
       if (pending[key]) return pending[key];
       return (pending[key] = new Promise((res) => {
         const s = document.createElement("script");
-        s.src = `app/data/books/${bookId}/t${String(n).padStart(2, "0")}.js`;
+        s.src = `app/data/books/${bookId}/t${String(n).padStart(2, "0")}.js` + (window.APP_V ? "?v=" + window.APP_V : "");
         s.onload = () => res(units[key] || null);
         s.onerror = () => { U.toast(`Không nạp được ${s.src}`); res(null); };
         document.head.appendChild(s);
