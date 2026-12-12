@@ -15,6 +15,9 @@
   let exclusive = SAFARI && (IOS ? localStorage.getItem(EXCL_KEY) !== "0" : localStorage.getItem(EXCL_KEY) === "1");
   let micStream = null;      // dùng lại giữa các lần ghi để không phải xin quyền liên tục
   const releaseMic = () => { if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } };
+  // iOS: micro còn mở → phiên âm thanh ở chế độ gọi điện, mọi tiếng phát của trang bị tắt/rất nhỏ
+  const setSession = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} };
+  const toPlayback = () => { if (IOS) { releaseMic(); setSession("playback"); } };
   let localMode = null;      // null = chưa kiểm tra, true = nhận dạng trên máy, false = online
   const recordings = {};     // lineId -> blob URL (chỉ giữ trong phiên, không lưu)
   const myAudio = new Audio();
@@ -224,6 +227,7 @@
         return;
       }
       turn = null; busy = true;
+      setSession("auto");
       const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
       if (exclusive) releaseMic();
       btn.innerHTML = "⏹ Đang nghe bạn nói… (bấm để dừng)"; btn.classList.add("on");
@@ -248,6 +252,7 @@
       }
       await finish(line, res, rc.recorder, rc.chunks);
       if (exclusive) releaseMic();
+      toPlayback();
     }
 
     async function start() {
@@ -326,11 +331,19 @@
 
     async function playMine() {
       const url = recordings[ln.id]; if (!url) return;
+      toPlayback();
       Player.stop(); myAudio.src = url; myAudio.playbackRate = 1;
       await myAudio.play().catch(() => {});
       await new Promise((r) => (myAudio.onended = myAudio.onpause = r));
     }
     async function ab() {
+      const url = recordings[ln.id];
+      toPlayback();
+      // iOS chỉ cho phát trong lúc bấm: "mở khoá" myAudio ngay bây giờ, vì giọng mình phát sau nhiều await
+      if (url && IOS) {
+        myAudio.src = url; myAudio.muted = true;
+        myAudio.play().then(() => { myAudio.pause(); myAudio.muted = false; }).catch(() => { myAudio.muted = false; });
+      }
       await play(); await waitPlayerStop(); await sleep(300); await playMine();
     }
 
