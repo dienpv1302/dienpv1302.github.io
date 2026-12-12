@@ -572,7 +572,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets19",
@@ -640,7 +640,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets19",
@@ -657,7 +657,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets19",
@@ -674,7 +674,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets19",
@@ -691,7 +691,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets19",
@@ -708,7 +708,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets18",
@@ -725,7 +725,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets18",
@@ -742,7 +742,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets18",
@@ -759,7 +759,41 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
+  },
+  {
+   "book": "ets18",
+   "n": 4,
+   "file": "ets18/t04",
+   "title": "ETS 2018 · Test 4",
+   "audio": "audio/ets/ets18-t04.mp3",
+   "duration": 2650.16,
+   "match": 0.97,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets18",
+   "n": 5,
+   "file": "ets18/t05",
+   "title": "ETS 2018 · Test 5",
+   "audio": "audio/ets/ets18-t05.mp3",
+   "duration": 2612.43,
+   "match": 0.966,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
   },
   {
    "book": "ets17",
@@ -776,7 +810,7 @@ window.TFL_ETS_INDEX = {
     "3": 39,
     "4": 30
    },
-   "vi": false
+   "vi": true
   },
   {
    "book": "ets17",
@@ -786,6 +820,57 @@ window.TFL_ETS_INDEX = {
    "audio": "audio/ets/ets17-t02.mp3",
    "duration": 2485.68,
    "match": 0.971,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets17",
+   "n": 3,
+   "file": "ets17/t03",
+   "title": "ETS 2017 · Test 3",
+   "audio": "audio/ets/ets17-t03.mp3",
+   "duration": 2472.96,
+   "match": 0.963,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": true
+  },
+  {
+   "book": "ets17",
+   "n": 4,
+   "file": "ets17/t04",
+   "title": "ETS 2017 · Test 4",
+   "audio": "audio/ets/ets17-t04.mp3",
+   "duration": 2486.83,
+   "match": 0.962,
+   "timed": true,
+   "parts": {
+    "1": 6,
+    "2": 25,
+    "3": 39,
+    "4": 30
+   },
+   "vi": false
+  },
+  {
+   "book": "ets17",
+   "n": 5,
+   "file": "ets17/t05",
+   "title": "ETS 2017 · Test 5",
+   "audio": "audio/ets/ets17-t05.mp3",
+   "duration": 2477.48,
+   "match": 0.959,
    "timed": true,
    "parts": {
     "1": 6,
@@ -1198,6 +1283,17 @@ window.TFL_ETS_INDEX = {
    "n": 2,
    "file": "ets18/r02",
    "title": "ETS 2018 · Test 2 · Reading",
+   "parts": {
+    "5": 30,
+    "6": 16,
+    "7": 54
+   }
+  },
+  {
+   "book": "ets18",
+   "n": 3,
+   "file": "ets18/r03",
+   "title": "ETS 2018 · Test 3 · Reading",
    "parts": {
     "5": 30,
     "6": 16,

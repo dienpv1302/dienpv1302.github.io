@@ -143,7 +143,8 @@
         </div>
       </section>
       ${raw(teacherCard)}
-      ${raw(contCard)}`;
+      ${raw(contCard)}
+      <p class="app-ver muted small">ListenPath · phiên bản ${window.APP_V || "?"}</p>`;
     if (window.Plan) Plan.bindHome(el);
   };
 
@@ -339,6 +340,7 @@
     const me = Auth.current();
     el.innerHTML = html`
       <h1>Cài đặt</h1>
+      <p class="app-ver muted small">ListenPath · phiên bản ${window.APP_V || "?"}</p>
       <div class="card form" id="acc">
         <h3>👤 Tài khoản: ${me.id} <span class="tag">${me.role === "admin" ? "quản trị" : "người học"}</span></h3>
         <p class="muted small">Tiến độ, lộ trình, thống kê và cài đặt được lưu riêng cho tài khoản này (trên trình duyệt của máy này).</p>

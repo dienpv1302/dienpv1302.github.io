@@ -610,3 +610,5 @@ h1 .cefr { font-size: .8rem; padding: 4px 8px; }
 .st-more > summary h3 { margin: 0; }
 .st-more > summary h3::after { content: " ▾"; color: var(--muted); }
 .st-more[open] > summary h3::after { content: " ▴"; }
+.app-ver { text-align: center; margin: 18px 0 4px; opacity: .8; }
+#view h1 + .app-ver { text-align: left; margin: -6px 0 12px; }

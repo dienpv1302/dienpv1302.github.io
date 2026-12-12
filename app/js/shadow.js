@@ -380,7 +380,7 @@
           rc.recorder = new MediaRecorder(stream);
           observeRecorder(rc.recorder, "parallel");
           rc.recorder.ondataavailable = (e) => e.data.size && rc.chunks.push(e.data);
-          rc.recorder.start();
+          rc.recorder.start(250);
         }).catch((e) => {
           debug("recorder.parallel.error", errorInfo(e));
           U.toast("Không ghi được giọng A/B — mở Nhật ký debug Shadowing để sao chép log.", 5000);
@@ -433,7 +433,7 @@
       }
       btn.innerHTML = "⏹ Đang nghe bạn nói… (bấm để dừng)"; btn.classList.add("on");
       $("#s-live", body).textContent = "…";
-      recorder && recorder.start();
+      recorder && recorder.start(250);
       const pListen = listen(line.text, segDur * 1000 * 1.8 + 4000, (t) => ($("#s-live", body).textContent = t || "…"), ctl);
       if (cur.mode === "over") play();
       const res = await pListen;
@@ -483,7 +483,7 @@
       }
       const line = ln;
       let stream;
-      try { if (IOS) setSession("play-and-record"); stream = await getMic(); }
+      try { if (IOS) setSession("auto"); stream = await getMic(); }
       catch (e) { debug("solo.mic.error", errorInfo(e)); toPlayback(); return U.toast(ERR["not-allowed"], 6000); }
       const chunks = [];
       let rec;
@@ -496,14 +496,14 @@
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       const segDur = line.start != null ? (line.end - line.start) / cur.rate : 6;
       const timer = setTimeout(() => solo && solo.stop(), (segDur * 1.8 + 3) * 1000);
-      solo = { stop: () => { clearTimeout(timer); if (rec.state !== "inactive") rec.stop(); } };
+      solo = { stop: () => { clearTimeout(timer); if (rec.state === "recording") { try { rec.requestData(); } catch (e) {} rec.stop(); } } };
       rec.onstop = async () => {
         solo = null;
         rb.innerHTML = "⏺ Ghi giọng"; rb.classList.remove("on");
         toPlayback();
         if (!chunks.length) {
           debug("recording.empty", { line: line.id, kind: "solo" });
-          return U.toast("Không ghi được âm thanh.", 4000);
+          return U.toast("Không ghi được âm thanh. Bấm ⏺ Ghi giọng, nói hết câu (ít nhất 2 giây) rồi mới bấm dừng; nếu vẫn lỗi hãy sao chép log debug.", 6000);
         }
         if (recordings[line.id]) URL.revokeObjectURL(recordings[line.id]);
         const blob = blobOf(rec, chunks);
@@ -512,7 +512,8 @@
         if (ln === line) $("#s-ab", body).disabled = $("#s-mine", body).disabled = false;
         U.toast("Đã ghi giọng — bấm 🔁 So sánh A/B hoặc 🔊 Giọng mình.", 3500);
       };
-      try { rec.start(); }
+      // timeslice 250 ms: iOS Safari dừng ghi khi không có timeslice có thể trả về 1 khối 0 byte
+      try { rec.start(250); }
       catch (e) {
         clearTimeout(timer); solo = null; toPlayback();
         debug("solo.start.error", errorInfo(e));
