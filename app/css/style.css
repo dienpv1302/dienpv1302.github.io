@@ -463,6 +463,9 @@ body.exam-mode .player, body.exam-mode .nav, body.exam-mode .userbox { display: 
 .score-chart .col span.ets { background: var(--good); }
 .vocab-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .vocab-table td, .vocab-table th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+@media (max-width: 760px) {
+  #ev-list .vocab-table td { overflow-wrap: anywhere; }
+}
 li.warn { color: var(--bad); }
 body.exam-mode .exam-bar { top: 58px; }
 .ets-chart .col { max-width: 56px; }

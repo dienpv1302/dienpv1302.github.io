@@ -455,7 +455,7 @@
   };
 
   // ---------------- Khởi động ----------------
-  document.addEventListener("DOMContentLoaded", async () => {
+  async function init() {
     // index.html cũ (bộ nhớ đệm điện thoại) chưa có thẻ script của module mới → tự nạp, rồi vẽ lại trang nếu đang ở trang đó
     if (!window.AiCoach) { const sc = document.createElement("script"); sc.src = "app/js/aicoach.js" + (window.APP_V ? "?v=" + window.APP_V : ""); sc.onload = () => { if (/^#\/ai$/.test(location.hash)) route(); }; document.head.appendChild(sc); }
     const me = Auth.current();
@@ -471,5 +471,8 @@
     const checkSession = () => { if (!Auth.current() && !document.body.classList.contains("exam-mode")) location.reload(); };
     setInterval(checkSession, 60e3);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
-  });
+  }
+  if (window.APP_LOADING) document.addEventListener("listenpath:ready", init, { once: true });
+  else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
 })();
