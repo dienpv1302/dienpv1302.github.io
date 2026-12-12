@@ -279,7 +279,9 @@
           <div class="stat"><b>${R.cur.dict ? pct(R.cur.dictOk, R.cur.dict) + "%" : "—"}</b><span>câu chép đúng 100% (${R.cur.dict})</span></div>
           <div class="stat"><b>${R.cur.playLines ? (R.cur.plays / R.cur.playLines).toFixed(1) : "—"}${raw(R.prev.playLines && R.cur.playLines ? delta(-(R.cur.plays / R.cur.playLines).toFixed(1), -(R.prev.plays / R.prev.playLines).toFixed(1), (x) => x.toFixed(1)) : "")}</b><span>lần nghe / câu</span></div>
           <div class="stat"><b>${R.cur.relisten ? pct(R.cur.relistenOk, R.cur.relisten) + "%" : "—"}</b><span>ôn lỗi sai (${R.cur.relisten})</span></div>
+          <div class="stat" title="Câu nghe làm lần đầu, đúng khi chỉ nghe 1 lần (không nghe lại) — gần với phòng thi nhất"><b>${R.fl == null ? "—" : Math.round(R.fl * 100) + "%"}${raw(delta(R.fl == null ? null : Math.round(R.fl * 100), R.flPrev == null ? null : Math.round(R.flPrev * 100), (x) => x + "%"))}</b><span>hiểu ngay lần nghe đầu (${R.cur.fl} câu)</span></div>
         </div>
+        ${raw(R.whys.length ? html`<p class="small">🔎 Vì sao sai (em tự chọn, tuần này): ${raw(R.whys.map((w) => html`${w.icon} ${w.label} <b>${Math.round(w.share * 100)}%</b>`).join(" · "))}</p>` : "")}
         <div class="row3">
           <div><h4>💪 Điểm mạnh</h4>${raw(R.strengths.length ? R.strengths.map((g) => html`<p class="small">✓ ${g.label} <b>${Math.round(g.acc * 100)}%</b> <span class="muted">(${g.n} câu)</span></p>`).join("") : `<p class="muted small">Cần thêm dữ liệu (≥ 5 câu mỗi nhóm trong 4 tuần).</p>`)}</div>
           <div><h4>⚠ Điểm yếu</h4>${raw(R.weak.length ? R.weak.map((g) => html`<p class="small">✗ ${g.label} <b>${Math.round(g.acc * 100)}%</b> <span class="muted">(${g.n} câu)</span></p>`).join("") : `<p class="muted small">Chưa thấy nhóm nào dưới 70%.</p>`)}
@@ -373,6 +375,7 @@
           <select id="s-voice"><option value="">Mặc định (en-US)</option>${voices.map((v) => raw(html`<option ${v.name === s.voice ? "selected" : ""}>${v.name}</option>`))}</select>
           <button class="btn ghost" id="s-test">🔈 Thử</button></label>
         <label><input type="checkbox" id="s-auto" ${s.autoPlay ? "checked" : ""}> Tự phát audio khi sang câu mới (chép chính tả)</label>
+        <label><input type="checkbox" id="s-gloop" ${s.gloop !== false ? "checked" : ""}> Hiện 🧭 Vòng nghe 5 bước trong bài nghe</label>
       </div>
       <div class="card">
         <h3>Sao lưu dữ liệu</h3>
@@ -417,6 +420,7 @@
     $("#s-voice", el).onchange = (e) => Store.setSetting("voice", e.target.value);
     $("#s-test", el).onclick = (e) => { e.preventDefault(); Player.speak("When did you get here? It's on August sixteenth."); };
     $("#s-auto", el).onchange = (e) => Store.setSetting("autoPlay", e.target.checked);
+    $("#s-gloop", el).onchange = (e) => Store.setSetting("gloop", e.target.checked);
     $("#s-export", el).onclick = () => Store.exportFile();
     $("#s-import", el).onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;

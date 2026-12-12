@@ -30,7 +30,10 @@
   function summarize(from, to = Date.now()) {
     const L = (Store.data.log || []).filter((x) => x.at > from && x.at <= to);
     const s = { n: L.length, quiz: [0, 0], dict: [], ets: [0, 0], etsr: [0, 0], srs: [0, 0], shadow: [], relisten: [0, 0], p2: [0, 0], wrongTags: {}, from, to };
+    s.why = {}; s.loops = 0;
     for (const x of L) {
+      if (x.kind === "why") { s.why[x.ok] = (s.why[x.ok] || 0) + 1; s.n--; continue; }
+      if (x.kind === "loop") { s.loops++; continue; }
       if (x.kind === "dict") s.dict.push(+x.ok || 0);
       else if (x.kind === "shadow") s.shadow.push(+x.ok || 0);
       else if (x.kind === "srs") { s.srs[1]++; if (+x.ok > 1) s.srs[0]++; }
@@ -59,6 +62,7 @@
     if (s.etsr[1]) done.push(`${s.etsr[1]} câu ETS Reading (đúng ${s.etsr[0]})`);
     if (s.dict.length) done.push(`${s.dict.length} câu chép chính tả (TB ${s.dictAvg}%)`);
     if (s.shadow.length) done.push(`${s.shadow.length} câu shadowing (TB ${s.shadowAvg}%)`);
+    if (s.loops) done.push(`${s.loops} vòng nghe 5 bước`);
     if (s.srs[1]) done.push(`${s.srs[1]} lượt ôn thẻ từ (nhớ ${pct(s.srs[0], s.srs[1])}%)`);
     if (s.relisten[1]) done.push(`${s.relisten[1]} câu Sổ lỗi sai (đúng ${s.relisten[0]})`);
     if (s.p2[1]) done.push(`${s.p2[1]} câu phản xạ Part 2 (đúng ${s.p2[0]})`);
@@ -90,6 +94,12 @@
     }
     if (s.shadowAvg != null && s.shadow.length >= 3) lines.push({ t: s.shadowAvg >= 80 ? "good" : "warn", x: s.shadowAvg >= 80 ? `Shadowing ${s.shadowAvg}% — phát âm rõ, máy nhận ra hầu hết. Tiếp tục nói đè cùng audio để bắt nhịp nhé.` : `Shadowing ${s.shadowAvg}%: em nói chậm lại một chút, nhấn rõ từ nội dung, nghe bản ghi A/B để so với giọng gốc.` });
     if (s.srs[1] >= 10 && pct(s.srs[0], s.srs[1]) < 70) lines.push({ t: "warn", x: `Ôn thẻ mới nhớ ${pct(s.srs[0], s.srs[1])}%: em bớt thẻ mới mỗi ngày (Cài đặt) và đọc to câu ví dụ khi ôn.` });
+    const whyN = Object.entries(s.why || {}).sort((a, b) => b[1] - a[1]);
+    if (whyN.length && whyN[0][1] >= 2 && U.WHY[whyN[0][0]]) lines.push({ t: "warn", x: `Buổi này em ghi ${whyN[0][1]} câu sai vì <b>${U.WHY[whyN[0][0]][1].toLowerCase()}</b>. ${esc(U.WHY[whyN[0][0]][2])}` });
+    try {
+      const gs = window.AiCoach ? AiCoach.goalStatus().filter((g) => g.v != null && !g.few) : [];
+      if (gs.length) lines.push({ t: gs.every((g) => g.met) ? "good" : "info", x: `🏁 Mục tiêu tuần của gia sư AI: ${gs.slice(0, 3).map((g) => `${esc(g.text)} — hiện <b>${esc(g.label)}</b>${g.met ? " ✅ đạt rồi" : ` (cần ${esc(g.goal)})`}`).join(" · ")}` });
+    } catch (e) { console.error(e); }
     if (!lines.some((l) => l.t !== "info")) lines.push({ t: "good", x: pick(["Cảm ơn em đã chăm chỉ hôm nay. Học đều mỗi ngày quan trọng hơn học dồn!", "Một buổi học gọn gàng. Ngày mai mình tiếp tục nhé!"], seed) });
     return lines;
   }
@@ -119,12 +129,20 @@
   }
   const reviewHtml = (rv) => rv && rv.length ? `<h4>🔁 Ôn bài cũ trước <span class="muted small">(~${rv.reduce((s, r) => s + r.min, 0)} phút)</span></h4><ol class="tc-next">${rv.map((n) => `<li>${n.x} <a class="chip" href="${n.href}">${esc(n.cta)} ›</a></li>`).join("")}</ol>` : "";
 
+  // Có tư vấn gia sư AI còn hiệu lực: trọng tâm tuần của AI thay cho "Luyện thích ứng" chung của web; bỏ việc trùng với việc AI đã giao hôm nay.
+  const routeBase = (h) => String(h || "").replace(/\/(learn|practice|exam)$/, "");
   async function nextSteps(max = 3) {
     const out = [];
     try {
+      const f = window.AiCoach ? AiCoach.focusToday() : null;
+      const aiHrefs = new Set((window.AiCoach ? AiCoach.todayTasks() : []).map((t) => routeBase(t.href)).filter(Boolean));
+      if (f && !aiHrefs.has(routeBase(f.href))) out.push({ x: `🎯 Trọng tâm tuần (gia sư AI): <b>${esc(f.label)}</b>${f.why ? ` — ${esc(f.why)}` : ""}`, href: f.href, cta: "Luyện trọng tâm" });
       if (window.Ability) {
         const nx = await Ability.next();
-        for (const a of (nx.acts || []).filter((a) => a.href !== "#/relisten").slice(0, 2)) out.push({ x: `${a.title}${a.why ? ` — ${a.why}` : ""}`, href: a.href, cta: "Làm ngay" });
+        const skipL = !!(f && f.sk === "L"), skipR = !!(f && f.sk === "R");
+        const acts = (nx.acts || []).filter((a) => a.href !== "#/relisten" && !aiHrefs.has(routeBase(a.href)) && !(f && routeBase(a.href) === routeBase(f.href))
+          && !(skipL && /^#\/ability\/train\//.test(a.href)) && !(skipR && /^#\/ability\/read\/train\//.test(a.href)));
+        for (const a of acts.slice(0, f ? 1 : 2)) out.push({ x: `${a.title}${a.why ? ` — ${a.why}` : ""}`, href: a.href, cta: "Làm ngay" });
       }
       const last = Store.data.lastUnit;
       if (last && out.length < max) out.push({ x: `Học tiếp ${Content.book(last.book).title} · ${Content.unitWord(last.book)} ${last.n}.`, href: `#/book/${last.book}/unit/${last.n}`, cta: "Học tiếp" });

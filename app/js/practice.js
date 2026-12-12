@@ -146,7 +146,8 @@
             const g = it.ret; g.n++; if (good) g.ok++;
             if (g.n === g.total) { const ud = Store.data.unitDone[g.k]; if (ud) ud[g.stage] = { at: Date.now(), ok: g.ok, n: g.n }; Store.save(); }
           }
-          if (sg && sg.item) $("#r-script", el).innerHTML = html`<div class="script">${sg.item.lines.map((ln) => raw(html`<p class="line">${raw(ln.sp ? `<b>${esc(ln.sp)}:</b> ` : "")}${ln.text}${raw(ln.vi ? html`<span class="vi">${ln.vi}</span>` : "")}</p>`))}</div>`;
+          if (!good) $("#r-script", el).innerHTML = U.whyHtml(it.ref);
+          if (sg && sg.item) $("#r-script", el).innerHTML += html`<div class="script">${sg.item.lines.map((ln) => raw(html`<p class="line">${raw(ln.sp ? `<b>${esc(ln.sp)}:</b> ` : "")}${ln.text}${raw(ln.vi ? html`<span class="vi">${ln.vi}</span>` : "")}</p>`))}</div>`;
           $("#r-check", el).textContent = "Tiếp ›";
         };
       } else {

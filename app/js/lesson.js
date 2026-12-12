@@ -82,7 +82,55 @@
   function renderLesson(u, body, book, n) {
     CUR = u;
     const plays = {}; // số lần phát audio theo phần (trước khi bấm Kiểm tra) — đo "số lần nghe lại"
-    const onPlay = () => { const c = Player.current; if (!c) return; for (const s of u.sections) if (s.track === c.trackId) plays[s.id] = (plays[s.id] || 0) + 1; };
+    const onPlay = () => { const c = Player.current; if (!c) return; for (const s of u.sections) if (s.track === c.trackId) { plays[s.id] = (plays[s.id] || 0) + 1; glStep(s.id, 1); } };
+    // 🧭 Vòng nghe có hướng dẫn: 1 nghe không chữ → 2 trả lời & kiểm tra → 3 nghe chậm đoạn sai → 4 đọc lời thoại + dịch → 5 nghe lại không chữ
+    const gl = {};
+    const G = (sid) => (gl[sid] = gl[sid] || { step: 1, wrong: [], k: 0 });
+    const glPaint = (sid) => {
+      const box = $(`[data-gl="${sid}"]`, body); if (!box) return;
+      const g = G(sid);
+      $$("li[data-st]", box).forEach((li) => { const st = +li.dataset.st; li.classList.toggle("done", st < g.step); li.classList.toggle("now", st === g.step); });
+      const now = $(".gl-now", box);
+      const N = g.wrong.length;
+      now.innerHTML = [null,
+        "👉 Bấm <b>▶ Nghe cả bài</b> và nghe hết một lượt — <b>chưa mở lời thoại</b>. Nghe để hiểu ý chính: ai nói, ở đâu, chuyện gì.",
+        "👉 Trả lời các câu rồi bấm <b>Kiểm tra</b>. Câu nào sai, chọn <b>Vì sao sai?</b> ngay dưới câu đó.",
+        `👉 <button class="btn small-btn" data-gl-slow>🐢 Nghe chậm đoạn có câu sai (${Math.min(g.k + 1, N)}/${N})</button> <span class="muted">0.8x, chú ý đúng chỗ có đáp án. Vẫn chưa nghe ra? Chép câu đó ở tab ✍ Chép chính tả.</span>`,
+        `👉 <button class="btn small-btn" data-gl-read>📜 Mở lời thoại + bản dịch</button> <span class="muted">Đọc, tìm câu chứa đáp án và chỗ mình không nghe ra / từ mới.</span>`,
+        `👉 <button class="btn small-btn" data-gl-final>🎧 Nghe lại cả bài (ẩn chữ)</button> <span class="muted">Lần này em sẽ nghe ra nhiều hơn lần đầu.</span>`,
+        `✅ <b>Xong vòng nghe!</b> <span class="muted">${g.allOk ? "Đúng hết ngay lần đầu — rất tốt." : "Ngày mai làm lại câu sai trong Sổ lỗi sai để nhớ lâu."}</span>`][g.step] || "";
+      const slow = $("[data-gl-slow]", box), read = $("[data-gl-read]", box), fin = $("[data-gl-final]", box);
+      if (slow) slow.onclick = () => {
+        const s = u._sections[sid], item = g.wrong[g.k];
+        const it = item != null && s.script.find((x) => String(x.item) === String(item));
+        const p = it ? Player.play(s.track, it.start, it.end, `${s.title} · #${it.item} · chậm`) : Player.play(s.track, s.script[0].start || 0, null, `${s.title} · chậm`);
+        p.then(() => { Player.audio.playbackRate = 0.8; }).catch(() => {});
+        g.k++; if (g.k >= N) g.step = 4;
+        glPaint(sid);
+      };
+      if (read) read.onclick = () => {
+        const sc = $(`#script-${sid}`, body); if (sc) { sc.classList.toggle("hidden", false); sc.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        const tb = $(`[data-toggle-script="${sid}"]`, body); if (tb) tb.textContent = "📝 Ẩn lời thoại";
+        if (Store.settings.showVi === false && hasVi(u._sections[sid])) U.toast("Bản dịch đang ẩn — bấm 🇻🇳 Hiện bản dịch nếu cần.");
+        g.step = 5; glPaint(sid);
+      };
+      if (fin) fin.onclick = () => {
+        const s = u._sections[sid], sc = $(`#script-${sid}`, body);
+        if (sc) sc.classList.toggle("hidden", true);
+        const tb = $(`[data-toggle-script="${sid}"]`, body); if (tb) tb.textContent = "📝 Hiện lời thoại";
+        Player.play(s.track, s.script[0].start != null ? s.script[0].start : 0, null, `${s.title} · nghe lại`).catch(() => {});
+        const done = () => { Player.audio.removeEventListener("pause", done); g.step = 6; Store.recordLoop(`${book}:${n}:${sid}`); glPaint(sid); };
+        setTimeout(() => Player.audio.addEventListener("pause", done), 300);
+        fin.disabled = true; fin.textContent = "🎧 Đang nghe lại…";
+      };
+    };
+    const glStep = (sid, from) => { const g = G(sid); if (g.step === from) { g.step = from + 1; glPaint(sid); } };
+    const glChecked = (sid, wrong) => {
+      const g = G(sid); if (g.step > 2) return;
+      g.wrong = [...new Set(wrong.map((q) => (q.item != null ? q.item : null)))];
+      g.allOk = !wrong.length; g.k = 0;
+      g.step = wrong.length ? 3 : 4; glPaint(sid);
+    };
     Player.audio.addEventListener("play", onPlay);
     body.innerHTML = u.sections.map((s) => html`
       <section class="card section" id="sec-${s.id}">
@@ -99,6 +147,7 @@
           <button class="btn ghost" data-toggle-script="${s.id}">📝 ${s.kind === "pron" && !s.tasks.length ? "Ẩn" : "Hiện"} lời thoại</button>
           ${raw(hasVi(s) ? `<button class="btn ghost" data-toggle-vi>🇻🇳 ${Store.settings.showVi === false ? "Hiện" : "Ẩn"} bản dịch</button>` : "")}
         </div>` : "")}
+        ${raw(loopable(s) ? loopHtml(s) : "")}
         ${raw(s.kind === "pron" && !s.tasks.length ? repeatGrid(s) : "")}
         ${raw(s.kind === "dictation" ? clozeTask(s, book, n) : "")}
         ${raw((s.tasks || []).map((t) => taskHtml(s, t, book, n)).join(""))}
@@ -106,6 +155,8 @@
         ${raw(s.game && s.game.length ? gameHtml(s, book, n) : "")}
       </section>`).join("");
     body.classList.toggle("hide-vi", Store.settings.showVi === false);
+    $$("[data-gl]", body).forEach((x) => glPaint(x.dataset.gl));
+    $$(".gl-off", body).forEach((b) => (b.onclick = () => { Store.setSetting("gloop", false); $$("[data-gl]", body).forEach((x) => (x.style.display = "none")); U.toast("Đã ẩn 🧭 Vòng nghe — bật lại trong Cài đặt."); }));
 
     $$("[data-play-all]", body).forEach((btn) => (btn.onclick = () => {
       const s = u._sections[btn.dataset.playAll];
@@ -123,7 +174,7 @@
       playItem(s, s.script.find((it) => String(it.item) === item));
     }));
     $$("[data-line]", body).forEach((p) => (p.onclick = () => playLine(u._lines[p.dataset.line])));
-    $$("[data-check-task]", body).forEach((btn) => (btn.onclick = () => { const box = btn.closest(".task"); checkTask(box, u, book, n, plays[box.dataset.sec] || 0); plays[box.dataset.sec] = 0; }));
+    $$("[data-check-task]", body).forEach((btn) => (btn.onclick = () => { const box = btn.closest(".task"); const wrong = checkTask(box, u, book, n, plays[box.dataset.sec] || 0); plays[box.dataset.sec] = 0; if (wrong) glChecked(box.dataset.sec, wrong); }));
     $$("[data-reset-task]", body).forEach((btn) => (btn.onclick = () => resetTask(btn.closest(".task"))));
     $$("[data-check-cloze]", body).forEach((btn) => (btn.onclick = () => checkCloze(btn.closest(".cloze-task"), u, book, n)));
     $$("[data-check-game]", body).forEach((btn) => (btn.onclick = () => checkGame(btn.closest(".game-task"), u, book, n)));
@@ -211,7 +262,7 @@
     const blank = t.q.filter((q) => !q.example).filter((q) => { const row = $(`[data-q="${q.id}"]`, box); return q.type === "text" ? !$("input", row).value.trim() : !$("input:checked", row); }).length;
     if (blank && box.dataset.warned !== "1") { box.dataset.warned = "1"; return U.toast(`Còn ${blank} câu chưa trả lời — bấm Kiểm tra lần nữa để chấm luôn (câu trống tính là sai).`, 4000); }
     box.dataset.warned = "";
-    let ok = 0, total = 0;
+    let ok = 0, total = 0; const wrong = [];
     for (const q of t.q) {
       if (q.example) continue;
       total++;
@@ -234,8 +285,9 @@
       }
       row.classList.toggle("ok", !!good); row.classList.toggle("bad", !good);
       fb.innerHTML = (good ? "✓" : html`✗ <span class="muted">Đáp án: <b>${shown}</b></span>`)
-        + (q.note ? html`<div class="muted small">ℹ ${q.note}</div>` : "");
-      if (good) ok++;
+        + (q.note ? html`<div class="muted small">ℹ ${q.note}</div>` : "")
+        + (good || !s.track ? "" : U.whyHtml(`${book}:${n}:${q.id}`));
+      if (good) ok++; else wrong.push(q);
       Store.recordQuiz(`${book}:${n}:${q.id}`, !!good, { plays });
     }
     Insight.markUnitDone(book, n);
@@ -244,6 +296,7 @@
     if (s.script) $(`#script-${s.id}`).classList.remove("hidden");
     U.toast(ok === total ? "Tuyệt vời! Đúng hết 🎉" : `Đúng ${ok}/${total}. Bấm ▶ ở từng câu để nghe lại đoạn chứa đáp án.`);
     App.updateNavBadge();
+    return wrong;
   }
   function resetTask(box) {
     $$(".q", box).forEach((row) => {
@@ -257,6 +310,11 @@
   }
 
   const hasVi = (s) => (s.script || []).some((it) => it.lines.some((l) => l.vi));
+  const GL_STEPS = ["Nghe, không xem chữ", "Trả lời & Kiểm tra", "Nghe chậm đoạn sai", "Đọc lời thoại + dịch", "Nghe lại, không xem chữ"];
+  const loopable = (s) => Store.settings.gloop !== false && s.track && (s.tasks || []).length && (s.script || []).length && ["listening", "test", "prep"].includes(s.kind);
+  const loopHtml = (s) => `<div class="gloop" data-gl="${s.id}"><div class="gl-head"><b>🧭 Vòng nghe 5 bước</b> <span class="muted small">nghe hiểu thật, không chỉ chọn đúng</span>
+      <button class="gl-off" title="Ẩn vòng nghe (bật lại trong Cài đặt)">✕</button></div>
+    <ol class="gl-steps">${GL_STEPS.map((l, i) => `<li data-st="${i + 1}">${l}</li>`).join("")}</ol><div class="gl-now small"></div></div>`;
 
   // ----- Trò chơi tư duy (sách TOEIC): câu tiếng Anh có cụm tiếng Việt → gõ cụm tiếng Anh -----
   // Cú pháp nguồn: "Hello, {this is|đây là} Jane" — vế trái là đáp án (nhiều đáp án cách nhau "/"), vế phải là gợi ý tiếng Việt.

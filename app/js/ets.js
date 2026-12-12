@@ -117,7 +117,7 @@
   const refOf = (q) => `${q._d.book}:${q._d.test}:${q.n}`;
   function record(q, ok, meta = {}) {
     const ref = refOf(q), r = (E().q[ref] = E().q[ref] || { tries: 0 });
-    if (!r.tries) r.first = !!ok;
+    if (!r.tries) { r.first = !!ok; if (!meta.review) Store.countFirstListen(ok, meta.plays == null ? 1 : meta.plays); } // thi full: nghe 1 lần
     r.tries++; r.ok = !!ok; r.at = Date.now();
     const d = Store.day(); d.quiz++; if (ok) d.quizOk++; d.ets = (d.ets || 0) + 1; if (ok) d.etsOk = (d.etsOk || 0) + 1;
     if (!ok && !meta.review) Store.addMistake("e", ref);
@@ -528,7 +528,8 @@
             return html`<div class="ets-q ${a ? (c === q.ans ? "ok" : "bad") : ""}">${raw(qHead(q, true))}
               ${raw(a ? html`<span class="muted small">${c === -1 || c == null ? "Bỏ trống" : `Bạn chọn ${L4[c]}`} · đáp án <b>${L4[q.ans]}</b> · ${TAG[q.tag]}${raw(q.acc ? " · " + ACC[q.acc] : "")}</span>` : html`<span class="muted small">${TAG[q.tag]}${raw(q.acc ? " · " + ACC[q.acc] : "")}</span>`)}
               ${raw(optsHtml(q, { chosen: c, show: true }))}
-              ${raw(ev ? html`<button class="btn ghost small-btn" data-ev="${ev.id}">▶ Câu chứa đáp án</button>` : "")}</div>`;
+              ${raw(ev ? html`<button class="btn ghost small-btn" data-ev="${ev.id}">▶ Câu chứa đáp án</button>` : "")}
+              ${raw(a && c !== q.ans ? U.whyHtml(refOf(q)) : "")}</div>`;
           }).join(""))}
           <details ${bad ? "open" : ""}><summary>📜 Lời thoại${raw(g.lines.some((l) => l.vi) ? " & bản dịch" : "")}</summary>${raw(scriptHtml(d, g, qs))}</details></div>`;
       }).join("") : `<div class="card muted">Không có câu nào.</div>`;
@@ -581,7 +582,8 @@
         <div class="actions"><button class="btn ghost small-btn" id="pp-prev" ${i ? "" : "disabled"}>‹ Câu trước</button>
           <button class="btn ghost small-btn" id="pp-next" ${i + 1 < list.length ? "" : "disabled"}>Bỏ qua / câu sau ›</button>
           <button class="btn ghost small-btn" id="pp-end" ${nDone ? "" : 'style="display:none"'}>Kết thúc, xem kết quả (${nDone}/${list.length})</button></div>`;
-      const play = () => playWait(d, ...grpSpan(g), d.title, tk);
+      let nPlay = 0; // số lần nghe nhóm này trước khi Kiểm tra (đo "hiểu ngay lần nghe đầu")
+      const play = () => { nPlay++; return playWait(d, ...grpSpan(g), d.title, tk); };
       $("#pp-play", el).onclick = play;
       const bindNav = () => $$(".qn", el).forEach((b) => (b.onclick = () => show(+b.dataset.k)));
       bindNav();
@@ -597,7 +599,7 @@
       const reveal = () => {
         done[i].forEach(({ q, ok, chosen }) => {
           const box = $(`[data-qq="${q.n}"]`, el);
-          box.innerHTML = qHead(q, true) + optsHtml(q, { chosen, show: true });
+          box.innerHTML = qHead(q, true) + optsHtml(q, { chosen, show: true }) + (ok ? "" : U.whyHtml(refOf(q)));
           box.classList.add(ok ? "ok" : "bad");
         });
         $("#pp-script", el).innerHTML = scriptHtml(d, g, qs);
@@ -611,7 +613,7 @@
         if (checked) { const j = nextTodo(); return j >= 0 ? show(j) : finish(); }
         if (qs.some((q) => ans[q.n] == null)) return U.toast("Hãy trả lời đủ các câu trước đã");
         checked = true; RUN++; Player.stop();
-        done[i] = qs.map((q) => { const ok = ans[q.n] === q.ans; record(q, ok); return { q, ok, chosen: ans[q.n] }; });
+        done[i] = qs.map((q) => { const ok = ans[q.n] === q.ans; record(q, ok, { plays: nPlay }); return { q, ok, chosen: ans[q.n] }; });
         reveal();
       };
       if (checked) return reveal();
@@ -788,7 +790,7 @@
         record(q, ok, { review: true }); Store.reviewMistake(item.ref, ok);
         $("#re-q", box).innerHTML = qHead(q, true) + optsHtml(q, { chosen, show: true });
         $("#re-q", box).classList.add(ok ? "ok" : "bad");
-        $("#re-script", box).innerHTML = scriptHtml(d, g, [q]); bindScript(box, d, token);
+        $("#re-script", box).innerHTML = (ok ? "" : U.whyHtml(item.ref)) + scriptHtml(d, g, [q]); bindScript(box, d, token);
         $("#re-check", box).textContent = "Tiếp ›";
         onGraded(ok, true);
       };

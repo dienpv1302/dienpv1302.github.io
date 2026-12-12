@@ -612,3 +612,27 @@ h1 .cefr { font-size: .8rem; padding: 4px 8px; }
 .st-more[open] > summary h3::after { content: " ▴"; }
 .app-ver { text-align: center; margin: 18px 0 4px; opacity: .8; }
 #view h1 + .app-ver { text-align: left; margin: -6px 0 12px; }
+
+/* "Vì sao sai?" — chọn nguyên nhân sau câu nghe sai */
+.why { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.why .chip { font-size: .8rem; background: var(--card, #fff); }
+.why .chip.sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.why-tip { flex-basis: 100%; color: var(--muted, #666); }
+.why-tip:empty { display: none; }
+
+/* 🧭 Vòng nghe 5 bước (bài nghe trong sách) */
+.gloop { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.gl-head { display: flex; align-items: center; gap: 8px; }
+.gl-off { margin-left: auto; border: 0; background: none; cursor: pointer; color: var(--muted, #888); font-size: 1rem; }
+.gl-steps { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; padding: 0; margin: 6px 0; counter-reset: gl; }
+.gl-steps li { counter-increment: gl; font-size: .8rem; padding: 2px 8px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted, #888); }
+.gl-steps li::before { content: counter(gl) ". "; }
+.gl-steps li.done { color: var(--good); border-color: var(--good); }
+.gl-steps li.done::before { content: "✓ "; }
+.gl-steps li.now { color: inherit; border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.gl-now { margin-top: 4px; }
+.gl-now .btn { margin-right: 6px; }
+
+/* Mục tiêu đo được của gia sư AI */
+.ai-goal-v { font-size: .85rem; margin-left: 4px; }
+.ai-goal-v.ok { color: var(--good); }

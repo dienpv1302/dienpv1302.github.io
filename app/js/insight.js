@@ -286,16 +286,31 @@
 
   // ---------------- Báo cáo tuần ----------------
   function sumDays(from, to) {
-    const t = { sec: 0, quiz: 0, quizOk: 0, dict: 0, dictOk: 0, shadow: 0, review: 0, plays: 0, playLines: 0, tok: 0, err: {}, p2: 0, p2Ok: 0, relisten: 0, relistenOk: 0, active: 0 };
+    const t = { sec: 0, quiz: 0, quizOk: 0, dict: 0, dictOk: 0, shadow: 0, review: 0, plays: 0, playLines: 0, tok: 0, err: {}, p2: 0, p2Ok: 0, relisten: 0, relistenOk: 0, active: 0, fl: 0, flOk: 0, loops: 0, why: {} };
     for (const [k, d] of Object.entries(Store.data.days)) {
       const ts = new Date(k + "T12:00:00").getTime();
       if (ts < from || ts > to) continue;
-      for (const f of ["sec", "quiz", "quizOk", "dict", "dictOk", "shadow", "review", "plays", "playLines", "tok", "p2", "p2Ok", "relisten", "relistenOk"]) t[f] += d[f] || 0;
+      for (const f of ["sec", "quiz", "quizOk", "dict", "dictOk", "shadow", "review", "plays", "playLines", "tok", "p2", "p2Ok", "relisten", "relistenOk", "fl", "flOk", "loops"]) t[f] += d[f] || 0;
       for (const [c, n] of Object.entries(d.err || {})) t.err[c] = (t.err[c] || 0) + n;
+      for (const [c, n] of Object.entries(d.why || {})) if (n > 0) t.why[c] = (t.why[c] || 0) + n;
       if (d.quiz || d.dict || d.review || d.shadow || d.p2) t.active++;
     }
     return t;
   }
+  // "Hiểu ngay lần nghe đầu" trong [from, to]: {n, ok, rate} — câu nghe làm lần đầu, đúng khi chỉ nghe 1 lần
+  function firstListen(from, to = Date.now()) { const t = sumDays(from, to); return { n: t.fl, ok: t.flOk, rate: t.fl ? t.flOk / t.fl : null }; }
+  // Nguyên nhân sai học viên tự chọn trong [from, to]: [{key, icon, label, n, share}] giảm dần
+  function whyStats(from, to = Date.now()) {
+    const w = sumDays(from, to).why, tot = Object.values(w).reduce((a, b) => a + b, 0);
+    return Object.entries(w).filter(([k]) => U.WHY[k]).map(([k, n]) => ({ key: k, icon: U.WHY[k][0], label: U.WHY[k][1], n, share: tot ? n / tot : 0 })).sort((a, b) => b.n - a.n);
+  }
+  const WHY_RECO = {
+    vocab: ["Học từ vựng trước khi nghe: ôn thẻ mỗi ngày, xem tab 🧠 Từ vựng của unit trước khi làm bài", "#/review"],
+    sound: ["Tai chưa bắt kịp âm: chép chính tả 5–10 câu mỗi ngày ở 0.75–0.85x, rồi shadowing đúng câu đó", "#/relisten"],
+    meaning: ["Nghe ra nhưng chưa hiểu: sau khi làm bài, đọc bản dịch và tìm câu trong lời thoại mà đáp án đã nói bằng cách khác", "#/books"],
+    speed: ["Không kịp: luyện đọc trước câu hỏi (Part 3/4) và chế độ 'Như thi thật' (nghe 1 lần)", "#/ability"],
+    trap: ["Hay bị bẫy: khi xem lại, so đáp án mình chọn với đáp án đúng; cẩn thận từ nghe giống và từ lặp lại trong bài", "#/relisten"],
+  };
   const RECO = {
     num: ["Ôn Basic U5 Dates, U12 Prices, U21 Directions; chép chính tả các câu có số", "#/book/basic/unit/5/dict"],
     gist: ["Nghe cả bài trước khi đọc câu hỏi, tóm tắt 1 câu bằng tiếng Việt; làm các bài 'Listening for gist'", "#/books"],
@@ -337,12 +352,15 @@
       reco.push({ why: `${Math.round(e.share * 100)}% lỗi chép chính tả là "${e.label}"`, what: RECO[e.key][0], href: RECO[e.key][1] }));
     if (window.Ets) Ets.weakTags(to - 28 * DAY, to).slice(0, 2).forEach((w) =>
       reco.push({ why: `Đề ETS · ${w.label}: đúng ${Math.round(w.acc * 100)}% (${w.n} câu)`, what: Ets.RECO[w.key], href: `#/ets/drill/tag/${w.key}` }));
+    const whys = whyStats(from - 21 * DAY, to), whyTot = whys.reduce((a, x) => a + x.n, 0);
+    if (whyTot >= 5 && whys[0].share >= 0.35) reco.unshift({ why: `${Math.round(whys[0].share * 100)}% câu sai em chọn "${whys[0].label}"`, what: WHY_RECO[whys[0].key][0], href: WHY_RECO[whys[0].key][1] });
     const due = relistenDue().length;
     if (due >= 10) reco.push({ why: `${due} câu trong Sổ lỗi sai đến hạn`, what: RECO.relisten[0], href: RECO.relisten[1] });
     if (cur.active < 3) reco.push({ why: `Tuần này chỉ học ${cur.active} ngày`, what: "Học đều ít nhất 4–5 ngày/tuần, mỗi ngày 30–60 phút hiệu quả hơn học dồn", href: "#/plan" });
     const accW = weekItems.length ? weekItems.filter((x) => x.ok).length / weekItems.length : null;
     const accP = prevItems.length ? prevItems.filter((x) => x.ok).length / prevItems.length : null;
-    return { from, to, cur, prev, firstAcc: accW, firstAccPrev: accP, nFirst: weekItems.length, strengths, weak, errs, reco, groups };
+    return { from, to, cur, prev, firstAcc: accW, firstAccPrev: accP, nFirst: weekItems.length, strengths, weak, errs, reco, groups,
+      fl: cur.fl ? cur.flOk / cur.fl : null, flPrev: prev.fl ? prev.flOk / prev.fl : null, whys: whyStats(from, to) };
   }
 
   window.Insight = {
@@ -350,6 +368,6 @@
     classifyDiff, classifyBlank, errCat,
     fitTheta, toScore, itemFor, firstAttempts, estimate, weeklyEstimates, currentEstimate, modelEstimate,
     byType, byPart, speedProfile, markUnitDone, retentionDue, retentionStats, relistenDue, srsRetention,
-    sumDays, weeklyReport, DIFF,
+    sumDays, weeklyReport, DIFF, firstListen, whyStats, WHY_RECO,
   };
 })();

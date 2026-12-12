@@ -143,5 +143,27 @@
 
   // Tên bộ đề ETS ("ets23" → "ETS 2023") lấy từ app/data/ets/index.js
   U.etsBook = (b) => ((window.TFL_ETS_INDEX && TFL_ETS_INDEX.books.find((x) => x.id === b)) || {}).title || String(b).replace(/^ets(\d\d)$/, "ETS 20$1");
+  // ---- "Vì sao sai?" — học viên tự chọn nguyên nhân sau mỗi câu nghe sai (dữ liệu cho Cô giáo & Gia sư AI) ----
+  U.WHY = {
+    vocab: ["🔤", "Không biết từ", "Mở lời thoại, tra từ mới rồi đọc to 3 lần; từ quan trọng sẽ có trong thẻ ôn tập."],
+    sound: ["👂", "Không nghe ra", "Nghe lại đoạn đó ở 0.75x, rồi chép chính tả đúng câu chứa đáp án."],
+    meaning: ["🧩", "Nghe ra nhưng không hiểu", "Đọc bản dịch, tìm câu trong lời thoại mà đáp án đúng đã nói bằng cách khác."],
+    speed: ["⏱", "Không kịp / mất tập trung", "Đọc trước câu hỏi, gạch 1–2 từ khoá để biết cần nghe gì."],
+    trap: ["🎯", "Bị bẫy / chọn vội", "So sánh đáp án mình chọn với đáp án đúng: bẫy hay là từ nghe giống hoặc từ lặp lại trong bài."],
+  };
+  U.whyHtml = (ref) => {
+    const cur = ((window.Store && Store.data.why) || {})[ref];
+    const c = cur && cur.day === U.today() ? cur.c : null;
+    return `<div class="why" data-why-ref="${U.esc(ref)}"><span class="muted small">Vì sao sai?</span> ${Object.entries(U.WHY).map(([k, [i, l]]) =>
+      `<button type="button" class="chip why-c${k === c ? " sel" : ""}" data-why="${k}">${i} ${l}</button>`).join(" ")}<div class="why-tip small">${c ? "👉 " + U.esc(U.WHY[c][2]) : ""}</div></div>`;
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-why]");
+    if (!b || !window.Store) return;
+    const box = b.closest("[data-why-ref]"); if (!box) return;
+    Store.recordWhy(box.dataset.whyRef, b.dataset.why);
+    box.querySelectorAll("[data-why]").forEach((x) => x.classList.toggle("sel", x === b));
+    const tip = box.querySelector(".why-tip"); if (tip) tip.textContent = "👉 " + U.WHY[b.dataset.why][2];
+  });
   window.U = U;
 })();

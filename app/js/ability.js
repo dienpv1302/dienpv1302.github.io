@@ -291,7 +291,8 @@
             <button class="btn" id="ab-check">${M.feedback ? "Kiểm tra" : "Câu tiếp ›"}</button></div>
           <div id="ab-script"></div></div>
         <div class="actions"><button class="btn ghost small-btn" id="ab-stop">Kết thúc, xem kết quả</button></div>`;
-      const play = () => ui.playWait(d, ...ui.grpSpan(g), o.title, token);
+      let nPlay = 0; // số lần nghe trước khi Kiểm tra (đo "hiểu ngay lần nghe đầu")
+      const play = () => { nPlay++; return ui.playWait(d, ...ui.grpSpan(g), o.title, token); };
       if ($("#ab-play", el)) $("#ab-play", el).onclick = play;
       $("#ab-stop", el).onclick = finish;
       $$(".ets-opt", el).forEach((b) => (b.onclick = () => {
@@ -305,12 +306,12 @@
         checked = true; Player.stop();
         for (const q of qs) {
           const ok = ans[q.n] === q.ans;
-          res.push({ q, ok, chosen: ans[q.n] }); ui.record(q, ok);
+          res.push({ q, ok, chosen: ans[q.n] }); ui.record(q, ok, { plays: nPlay });
         }
         if (!M.feedback) return step();
         for (const q of qs) {
           const box = $(`[data-qq="${q.n}"]`, el), ok = ans[q.n] === q.ans;
-          box.innerHTML = ui.qHead(q, true) + ui.optsHtml(q, { chosen: ans[q.n], show: true });
+          box.innerHTML = ui.qHead(q, true) + ui.optsHtml(q, { chosen: ans[q.n], show: true }) + (ok ? "" : U.whyHtml(ui.refOf(q)));
           box.classList.add(ok ? "ok" : "bad");
         }
         $("#ab-script", el).innerHTML = `<div class="actions"><button class="btn ghost small-btn" id="ab-replay">▶ Nghe lại đoạn</button></div>` + ui.scriptHtml(d, g, qs);

@@ -57,7 +57,9 @@
   function weekRow(label, from, to) {
     const t = Insight.sumDays(from, to);
     const sh = (Store.data.log || []).filter((x) => x.kind === "shadow" && x.at >= from && x.at <= to).map((x) => +x.ok || 0);
-    return `| ${label} | ${t.active} | ${Math.round(t.sec / 60)} | ${t.quiz ? `${pct(t.quizOk, t.quiz)}% (${t.quiz})` : "–"} | ${t.dict ? `${t.dict} câu, ${pct(t.dictOk, t.dict)}% đúng hết` : "–"} | ${sh.length ? `${sh.length} câu, TB ${Math.round(sh.reduce((a, b) => a + b, 0) / sh.length)}%` : "–"} | ${t.review || 0} | ${t.relisten ? `${t.relistenOk}/${t.relisten}` : "–"} |`;
+    const wt = Object.values(t.why).reduce((a, b) => a + b, 0);
+    const why = wt ? Object.entries(t.why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${(U.WHY[k] || [k, k])[1]} ${pct(n, wt)}%`).join(", ") : "–";
+    return `| ${label} | ${t.active} | ${Math.round(t.sec / 60)} | ${t.quiz ? `${pct(t.quizOk, t.quiz)}% (${t.quiz})` : "–"} | ${t.fl ? `${pct(t.flOk, t.fl)}% (${t.fl})` : "–"} | ${why} | ${t.loops || 0} | ${t.dict ? `${t.dict} câu, ${pct(t.dictOk, t.dict)}% đúng hết` : "–"} | ${sh.length ? `${sh.length} câu, TB ${Math.round(sh.reduce((a, b) => a + b, 0) / sh.length)}%` : "–"} | ${t.review || 0} | ${t.relisten ? `${t.relistenOk}/${t.relisten}` : "–"} |`;
   }
 
   // Tiến độ các cuốn sách: unit đã làm bao nhiêu % câu hỏi
@@ -134,6 +136,9 @@
     for (const p of d.plan || []) for (const [i, t] of (p.tasks || []).entries())
       lines.push(`  - Ngày ${p.day}: ${c.done && c.done[`${p.day}.${i}`] ? "✅" : "⬜"} ${cut(t.title, 100)}${t.href ? ` (\`${t.href}\`)` : ""}`);
     if ((d.goals || []).length) lines.push(`- Mục tiêu đã đặt: ${(d.goals || []).map((g) => cut(g.text || g.metric, 120) + (g.target ? ` → ${g.target}` : "")).join("; ")}`);
+    const gs = goalStatus(c);
+    if (gs.length) lines.push(`- Kết quả mục tiêu đo được (từ ngày nhập tới nay): ${gs.map((g) => `\`${g.metric}\` ${g.label} / mục tiêu ${g.goal}${g.few ? " (ít dữ liệu)" : g.met ? " ✅ đạt" : " ⬜ chưa đạt"}${/^acc:|firstListen|dict/.test(g.metric) ? `, ${g.n} câu` : ""}`).join("; ")}`);
+    if ((d.focus || []).length) lines.push(`- Trọng tâm đã đặt: ${d.focus.map((f) => `\`${f.tag}\` (${tagLabel(f.tag)}, trọng số ${f.weight})`).join(", ")} — cô giáo web đã giao luyện các dạng này hằng ngày.`);
     return lines.join("\n");
   }
 
@@ -214,12 +219,15 @@ Viết **bằng tiếng Việt**, xưng "cô" (giáo viên) – "em" (học viê
   "plan": [
     { "day": 1, "tasks": [ { "title": "việc cụ thể", "href": "#/ability/train/p2-why/practice", "min": 15, "why": "vì sao" } ] }
   ],
-  "goals": [{ "text": "mục tiêu đo được", "target": "ví dụ: ≥ 60%" }],
+  "focus": [{ "tag": "p2-why", "weight": 2, "why": "vì sao chọn trọng tâm này" }],
+  "goals": [{ "text": "Part 2 câu hỏi Why đúng ≥ 60%", "target": "≥ 60%", "metric": "acc:p2-why", "value": 0.6 }],
   "examTips": ["mẹo 1", "mẹo 2"],
   "teacherNote": "1–2 câu để cô giáo trên web nhắc học viên mỗi ngày trong tuần"
 }
 \`\`\`
 
+- \`focus\`: 1–3 **trọng tâm của tuần**, \`tag\` lấy đúng mã dạng câu trong bảng "Bản đồ năng lực" (cột tag, ví dụ \`p2-why\`, \`p3-infer\`, \`r-wordform\`), \`weight\` 1–3 (trọng tâm chính = 3). Cô giáo trên web sẽ dùng trọng tâm này để chọn bài luyện thêm **mỗi ngày** ngoài kế hoạch, nên chọn kỹ.
+- \`goals\`: 2–4 mục tiêu. Mục tiêu nào web tự đo được thì thêm \`metric\` + \`value\` để cô giáo theo dõi hằng ngày và báo tiến độ cho học viên. \`metric\` chỉ dùng một trong: \`acc:<tag>\` (tỉ lệ đúng câu ETS dạng đó, value 0–1), \`acc:p1\` … \`acc:p7\` (tỉ lệ đúng câu ETS theo Part, value 0–1), \`firstListen\` (hiểu ngay lần nghe đầu, 0–1), \`dict\` (điểm chép chính tả TB, 0–1), \`minutes/day\` (phút học TB mỗi ngày), \`days/week\` (số ngày học trong 7 ngày gần nhất). Tính từ ngày học viên nhập tư vấn. Mục tiêu không đo được thì bỏ \`metric\`.
 - \`plan\` đủ 7 ngày (day 1 = ngày học viên nhập kết quả vào web). \`href\` là đường dẫn trong bảng tính năng, hoặc \`null\` nếu việc không gắn trang nào.
 - Nếu bạn tạo được file tải về, hãy tạo thêm file \`listenpath-tu-van-<ngày>.json\` chứa đúng JSON trên. Nếu không, chỉ cần code block là đủ — học viên sẽ sao chép.
 - Cuối câu trả lời nhắc 1 dòng: *"Em sao chép toàn bộ câu trả lời này (hoặc tải file .json) rồi vào ListenPath › 📊 Tiến độ › 🤖 Gia sư AI › Nhập tư vấn."*
@@ -232,6 +240,9 @@ ${FEATURES}
 - **Listening/Reading ước lượng (5–495 mỗi kỹ năng):** từ đề ETS full gần nhất (≤ 45 ngày), đánh giá nhanh thích ứng (≤ 21 ngày) hoặc mô hình Rasch trên bài làm 6 tuần gần nhất. TOEIC tổng = L + R (10–990). CEFR theo mốc ETS: Listening A2 ≥ 110, B1 ≥ 275, B2 ≥ 400, C1 ≥ 490; Reading A2 ≥ 115, B1 ≥ 275, B2 ≥ 385, C1 ≥ 455.
 - **Mức thành thạo dạng câu (0–100%):** xác suất làm đúng 1 câu dạng đó ở độ khó TOEIC trung bình, tính từ câu ETS đã làm (câu gần đây nặng hơn). < 50% yếu, 50–74% đang lên, ≥ 75% vững; "n" = số câu đã làm.
 - **Đúng lần đầu:** tỉ lệ đúng ở lần làm đầu tiên mỗi câu (không tính làm lại).
+- **Hiểu ngay lần nghe đầu:** câu nghe làm lần đầu, đúng khi **chỉ nghe 1 lần** (không nghe lại) — chỉ số gần phòng thi nhất; tăng nghĩa là tai nghe tiến bộ thật.
+- **Vì sao sai:** sau mỗi câu nghe sai, học viên tự chọn nguyên nhân: Không biết từ (vocab) · Không nghe ra (sound) · Nghe ra nhưng không hiểu (meaning) · Không kịp/mất tập trung (speed) · Bị bẫy/chọn vội (trap). Dùng để chọn cách luyện: vocab → từ vựng; sound → chép chính tả/nghe chậm; meaning → đọc dịch, paraphrase; speed → đọc trước câu hỏi; trap → xem lại bẫy.
+- **Vòng nghe 5 bước:** số phần bài nghe trong sách học viên làm đủ 5 bước (nghe không chữ → trả lời → nghe chậm đoạn sai → đọc lời thoại + dịch → nghe lại không chữ).
 - **Chép chính tả:** điểm = tỉ lệ từ đúng; loại lỗi = số từ sai theo nhóm (số, đuôi -s/-ed, từ chức năng, viết sai chính tả, rút gọn, tên riêng, từ nội dung không nghe ra).
 - **Tốc độ nghe hiểu:** điểm chép chính tả lần đầu theo tốc độ nói của câu (từ/phút).
 - **Shadowing:** % từ máy nhận ra khi học viên nói theo.
@@ -274,7 +285,7 @@ ${FEATURES}
 
     // Thời gian & thói quen
     md.push(`\n## 3. Thói quen học (4 tuần gần nhất)\n`);
-    md.push(`| Tuần | Ngày học | Phút | Đúng lần đầu (số câu) | Chép chính tả | Shadowing | Lượt ôn thẻ | Sổ lỗi sai (đúng/làm) |\n|---|---|---|---|---|---|---|---|`);
+    md.push(`| Tuần | Ngày học | Phút | Đúng lần đầu (số câu) | Hiểu ngay lần nghe đầu (số câu) | Vì sao sai (học viên tự chọn) | Vòng nghe 5 bước xong | Chép chính tả | Shadowing | Lượt ôn thẻ | Sổ lỗi sai (đúng/làm) |\n|---|---|---|---|---|---|---|---|---|---|---|`);
     const end = new Date(); end.setHours(23, 59, 59, 999);
     for (let w = 0; w < 4; w++) { const to = end.getTime() - w * 7 * DAY; md.push(weekRow(w === 0 ? "Tuần này (7 ngày)" : `${w} tuần trước`, to - 7 * DAY + 1, to)); }
     const act = activeDays(from);
@@ -400,7 +411,12 @@ ${FEATURES}
       v: 1, date: str(o.date, 20), model: str(o.model, 60), headline: str(o.headline, 300), overview: str(o.overview, 2000), progress: str(o.progress, 1200),
       strengths: (Array.isArray(o.strengths) ? o.strengths : []).slice(0, 6).map((x) => str(typeof x === "object" ? x.title || x.text : x, 400)).filter(Boolean),
       weaknesses: (Array.isArray(o.weaknesses) ? o.weaknesses : []).slice(0, 6).map((x) => typeof x === "object" && x ? { title: str(x.title, 200), why: str(x.why, 500), fix: str(x.fix, 600) } : { title: str(x, 200), why: "", fix: "" }).filter((x) => x.title),
-      goals: (Array.isArray(o.goals) ? o.goals : []).slice(0, 6).map((x) => typeof x === "object" && x ? { text: str(x.text || x.metric, 300), target: str(x.target, 100) } : { text: str(x, 300), target: "" }).filter((x) => x.text),
+      goals: (Array.isArray(o.goals) ? o.goals : []).slice(0, 6).map((x) => typeof x === "object" && x ? goalOf(x) : { text: str(x, 300), target: "" }).filter((x) => x.text),
+      focus: (Array.isArray(o.focus) ? o.focus : []).slice(0, 5).map((x) => {
+        const tag = str(typeof x === "object" && x ? x.tag : x, 40);
+        const sk = tagSkill(tag); if (!sk) return null;
+        return { tag, sk, weight: Math.max(1, Math.min(3, Math.round(+(x && x.weight) || 1))), why: str(x && x.why, 300) };
+      }).filter(Boolean).slice(0, 3),
       examTips: (Array.isArray(o.examTips) ? o.examTips : []).slice(0, 8).map((x) => str(x, 400)).filter(Boolean),
       teacherNote: str(o.teacherNote, 400),
       plan: [],
@@ -418,6 +434,55 @@ ${FEATURES}
     });
     d.plan.sort((a, b) => a.day - b.day);
     return { d, bad };
+  }
+  // ---- Trọng tâm & mục tiêu đo được (cô giáo dùng hằng ngày) ----
+  const tagSkill = (tag) => (window.Ets && Ets.TAG[tag] ? "L" : window.EtsR && EtsR.TAG[tag] ? "R" : null);
+  const tagLabel = (tag) => (window.Ets && Ets.TAG[tag]) || (window.EtsR && EtsR.TAG[tag]) || tag;
+  const RATIO = /^(acc:[\w-]+|firstListen|dict)$/;
+  function goalOf(x) {
+    const g = { text: str(x.text || x.metric, 300), target: str(x.target, 100) };
+    const m = str(x.metric, 40);
+    const okM = /^acc:p[1-7]$/.test(m) || (/^acc:/.test(m) && tagSkill(m.slice(4))) || /^(firstListen|dict|minutes\/day|days\/week)$/.test(m);
+    let v = +x.value;
+    if (okM && isFinite(v) && v > 0) { if (RATIO.test(m) && v > 1) v = v / 100; g.metric = m; g.value = Math.round(v * 1000) / 1000; }
+    return g;
+  }
+  // Giá trị hiện tại của 1 chỉ số trong [from, now] → {v, n} (n = cỡ mẫu; v = null khi chưa có dữ liệu)
+  function metricValue(m, from, now = Date.now()) {
+    if (/^acc:/.test(m)) {
+      const key = m.slice(4), part = /^p[1-7]$/.test(key) ? +key[1] : null;
+      let n = 0, ok = 0;
+      for (const k of ["ets", "etsR"]) for (const a of ((Store.data[k] || {}).att || [])) {
+        if (a.at < from || a.at > now) continue;
+        for (const it of a.items || []) if (part ? it[2] === part : it[3] === key) { n++; if (it[1]) ok++; }
+      }
+      return { v: n ? ok / n : null, n };
+    }
+    if (m === "firstListen") { const f = Insight.firstListen(from, now); return { v: f.rate, n: f.n }; }
+    if (m === "dict") { const xs = (Store.data.log || []).filter((x) => x.kind === "dict" && x.at >= from && x.at <= now).map((x) => (+x.ok || 0) / 100); return { v: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null, n: xs.length }; }
+    if (m === "minutes/day") {
+      const nd = Math.max(1, Math.round((dayStart(now) - dayStart(from)) / DAY) + 1);
+      return { v: Insight.sumDays(dayStart(from), now).sec / 60 / nd, n: nd };
+    }
+    if (m === "days/week") { const f = Math.max(from, now - 7 * DAY); return { v: activeDays(dayStart(f)).length, n: Math.max(1, Math.round((now - f) / DAY)) }; }
+    return { v: null, n: 0 };
+  }
+  const fmtMetric = (m, v) => (v == null ? "chưa có dữ liệu" : RATIO.test(m) ? `${Math.round(v * 100)}%` : m === "minutes/day" ? `${Math.round(v)} phút/ngày` : `${Math.round(v * 10) / 10} ngày`);
+  // Tiến độ các mục tiêu đo được của tư vấn đang hiệu lực
+  function goalStatus(c = currentAdvice()) {
+    if (!c) return [];
+    const from = c.start || dayStart(c.at);
+    return (c.data.goals || []).filter((g) => g.metric).map((g) => {
+      const r = metricValue(g.metric, from), few = /^acc:|firstListen|dict/.test(g.metric) && r.n < 4;
+      return Object.assign({}, g, r, { few, met: r.v != null && !few && r.v >= g.value, label: fmtMetric(g.metric, r.v), goal: fmtMetric(g.metric, g.value) });
+    });
+  }
+  // Trọng tâm hôm nay (xoay vòng theo trọng số) — null nếu không có tư vấn hiệu lực
+  function focusToday(now = Date.now()) {
+    const c = currentAdvice(); if (!c || !(c.data.focus || []).length || adviceStatus(c).over) return null;
+    const list = c.data.focus.flatMap((f) => Array(f.weight).fill(f));
+    const f = list[(dayIdx(c, now) - 1 + list.length) % list.length];
+    return Object.assign({ label: tagLabel(f.tag), href: f.sk === "R" ? `#/ability/read/train/${f.tag}` : `#/ability/train/${f.tag}` }, f);
   }
   function importAdvice(text) {
     const o = extractJson(text);
@@ -492,6 +557,10 @@ ${FEATURES}
         else if (st.done < st.total) out.push({ t: "good", x: `🤖 Em đã xong các việc gia sư AI giao tới hôm nay (${st.done}/${st.total}). Giỏi lắm!` });
       }
     }
+    if (c && !adviceStatus(c).over) {
+      const gs = goalStatus(c).filter((g) => !g.few || g.v != null);
+      if (gs.length) out.push({ t: gs.every((g) => g.met) ? "good" : "info", x: `🏁 Mục tiêu tuần (gia sư AI): ${gs.slice(0, 3).map((g) => `${esc(cut(g.text, 60))} — hiện <b>${esc(g.label)}</b>${g.met ? " ✅" : ` / ${esc(g.goal)}`}`).join(" · ")}` });
+    }
     const due = exportDue();
     if (due) out.push({ t: "warn", x: `🤖 ${due.why} — đến lúc gửi báo cáo cho <b>Gia sư AI</b> để nhận nhận xét & kế hoạch tuần mới (bấm Xuất, kéo file vào chat Claude).`, href: "#/teacher", cta: "Xuất báo cáo" });
     return out;
@@ -517,7 +586,9 @@ ${FEATURES}
       ${raw(d.plan.length ? `<h4>🗓 Kế hoạch ${st.last} ngày — đã xong ${st.done}/${st.total} ${U.bar(st.done, st.total || 1)}</h4>
         <p class="muted small">Việc có nút "Mở" tự đánh dấu khi em vào đúng trang đó và làm ít nhất ${MIN_ACTS} câu/hoạt động; hoặc tự tích.</p>
         ${d.plan.map((p) => `<div class="ai-day${!old && p.day === di ? " ai-now" : ""}"><div class="ai-dlabel">${dayLabel(p.day)}</div><ul class="ai-tasks">${p.tasks.map((t, i) => taskRow(p, t, i)).join("")}</ul></div>`).join("")}` : "")}
-      ${raw(d.goals.length ? `<h4>🏁 Mục tiêu</h4><ul>${d.goals.map((g) => `<li>${esc(g.text)}${g.target ? ` → <b>${esc(g.target)}</b>` : ""}</li>`).join("")}</ul>` : "")}
+      ${raw((d.focus || []).length ? `<h4>🎯 Trọng tâm tuần</h4><ul>${d.focus.map((f) => `<li><b>${esc(tagLabel(f.tag))}</b>${f.weight > 1 ? ` <span class="muted small">×${f.weight}</span>` : ""}${f.why ? ` — ${esc(f.why)}` : ""}${old ? "" : ` <a class="chip" href="${f.sk === "R" ? `#/ability/read/train/${f.tag}` : `#/ability/train/${f.tag}`}">Luyện ›</a>`}</li>`).join("")}</ul><p class="muted small">Cô giáo giao thêm bài luyện theo trọng tâm này mỗi ngày.</p>` : "")}
+      ${raw(d.goals.length ? `<h4>🏁 Mục tiêu</h4><ul>${d.goals.map((g) => { const s = !old && g.metric ? goalStatus(c).find((x) => x.metric === g.metric) : null;
+        return `<li>${esc(g.text)}${g.target ? ` → <b>${esc(g.target)}</b>` : ""}${s ? ` <span class="ai-goal-v${s.met ? " ok" : ""}">· hiện tại ${esc(s.label)}${s.few ? " (ít dữ liệu)" : s.met ? " ✅" : ""}</span>` : ""}</li>`; }).join("")}</ul>` : "")}
       ${raw(d.examTips.length ? `<h4>🧠 Mẹo làm bài</h4><ul>${d.examTips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "")}
       ${raw(c.text && c.text.length > 400 ? `<details><summary class="muted small">Xem nguyên văn câu trả lời của AI</summary><pre class="ai-raw">${esc(c.text)}</pre></details>` : "")}
 `;
@@ -576,5 +647,5 @@ ${FEATURES}
   }
   Views.ai = () => { location.replace("#/teacher"); };
 
-  window.AiCoach = { buildReport, adviceCard, historyHtml, panelHtml, bindPanel, extractJson, sanitize, importAdvice, cleanHref, adviceStatus, todayTasks, autoTick, exportDue, teacherLines, currentAdvice };
+  window.AiCoach = { goalStatus, focusToday, metricValue, tagLabel, buildReport, adviceCard, historyHtml, panelHtml, bindPanel, extractJson, sanitize, importAdvice, cleanHref, adviceStatus, todayTasks, autoTick, exportDue, teacherLines, currentAdvice };
 })();
